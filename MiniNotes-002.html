@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Notes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f0f2f5; color: #1c1e21; padding: 16px;
+    max-width: 820px; margin: 0 auto; min-height: 100vh;
+  }
+
+  /* ---------- Top 0.5 inch space with chips ---------- */
+  .top-space { height: 0.5in; display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chip-online { background: #e6f4ea; color: #137333; }
+  .chip-online .dot { background: #34a853; }
+  .chip-offline { background: #fce8e6; color: #c5221f; }
+  .chip-offline .dot { background: #ea4335; }
+  .chip-sync { background: #fef7e0; color: #b06000; }
+  .chip-sync .dot { background: #fbbc04; }
+
+  /* ---------- Notes list ---------- */
+  .note-item { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); user-select: none; }
+  .note-header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px; }
+  .note-header { font-weight: 700; font-size: 15px; flex: 1; word-break: break-word; }
+
+  .note-body-lines { display: flex; flex-direction: column; border-radius: 6px; overflow: hidden; margin-bottom: 8px; }
+  .body-line { display: flex; align-items: center; gap: 8px; padding: 6px 8px; }
+  .body-line:nth-child(odd) { background: #dbe7f5; }
+  .body-line:nth-child(even) { background: #ffffff; }
+  .body-line-text { font-size: 14px; font-weight: 400; color: #444; flex: 1; word-break: break-word; white-space: pre-wrap; }
+  .line-copy-btn { background: transparent; color: #1a73e8; border: none; padding: 3px 6px; border-radius: 4px; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+  .line-copy-btn:hover { background: #e8f0fe; }
+
+  /* Edit history dates */
+  .note-dates { font-size: 11px; color: #65676b; cursor: pointer; user-select: none; }
+  .note-dates .dates-header { display: inline-flex; align-items: center; gap: 4px; }
+  .note-dates .arrow { font-size: 10px; transition: transform 0.2s; display: inline-block; }
+  .note-dates.expanded .arrow { transform: rotate(90deg); }
+  .dates-list { display: none; margin-top: 6px; padding-left: 4px; border-left: 2px solid #e8f0fe; }
+  .note-dates.expanded .dates-list { display: block; }
+  .dates-list-item { padding: 2px 0; font-size: 11px; color: #65676b; }
+  .dates-list-item.latest { color: #1a73e8; font-weight: 600; }
+  .note-dates.hidden-dates { display: none; }
+
+  /* ---------- Modals ---------- */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: flex-end; justify-content: center; z-index: 100; }
+  .modal-overlay.active { display: flex; }
+  .modal-sheet { background: #fff; width: 100%; max-width: 820px; border-radius: 16px 16px 0 0; padding: 18px; animation: slideUp 0.25s ease; max-height: 90vh; overflow-y: auto; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; }
+  .option-item { padding: 12px 14px; border-radius: 10px; background: #f0f2f5; margin-bottom: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .option-item:hover { background: #e4e6eb; }
+
+  /* Card switch (setting) */
+  .card-switch { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; user-select: none; background: #fff; color: #65676b; border: 1.5px solid #dadde1; transition: all 0.2s; min-width: 110px; }
+  .card-switch.on { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(168,85,247,0.4); }
+
+  .input-header { width: 100%; padding: 10px; font-size: 14px; border: 1px solid #dadde1; border-radius: 8px; margin-bottom: 10px; font-family: inherit; font-weight: 700; }
+  .input-body { width: 100%; min-height: 100px; padding: 10px; font-size: 14px; border: 1px solid #dadde1; border-radius: 8px; margin-bottom: 10px; font-family: inherit; resize: vertical; font-weight: 400; }
+  .input-header:focus, .input-body:focus { outline: none; border-color: #1a73e8; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-save { background: #1a73e8; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .btn-save:hover { background: #1664c0; }
+  .btn-cancel { background: #e4e6eb; color: #1c1e21; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .btn-cancel:hover { background: #d0d2d6; }
+
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #1c1e21; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity 0.3s; z-index: 200; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="top-space" id="topSpace">
+  <span class="chip chip-online" id="onlineChip"><span class="dot"></span> Online</span>
+</div>
+
+<div id="notesList"></div>
+
+<!-- Setting modal (swipe up) -->
+<div class="modal-overlay" id="settingModal">
+  <div class="modal-sheet">
+    <div class="modal-title">Settings</div>
+    <div class="option-item" onclick="openNewNoteModal()">➕ New Note</div>
+    <div style="margin: 12px 0;">
+      <div class="card-switch on" id="datesSwitch" onclick="toggleDatesSetting()">Dates</div>
+    </div>
+    <div style="text-align:right; margin-top:10px;">
+      <button class="btn-cancel" onclick="closeModal('settingModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- New / Edit note modal -->
+<div class="modal-overlay" id="noteModal">
+  <div class="modal-sheet">
+    <div class="modal-title" id="noteModalTitle">New Note</div>
+    <input type="text" class="input-header" id="noteHeaderInput" placeholder="Header text…">
+    <textarea class="input-body" id="noteBodyInput" placeholder="Body text…"></textarea>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal('noteModal')">Cancel</button>
+      <button class="btn-save" id="noteSaveBtn" onclick="saveNote()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Long press option modal -->
+<div class="modal-overlay" id="longPressModal">
+  <div class="modal-sheet">
+    <div class="modal-title">Note Options</div>
+    <div class="option-item" onclick="openEditModal()">✏️ Edit</div>
+    <div style="text-align:right; margin-top:10px;">
+      <button class="btn-cancel" onclick="closeModal('longPressModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script type="module">
+/* ============================================================
+   COMPLETE CREDENTIALS & IDENTIFIERS
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyAFiJNThb3TJsqiPLIcqk20XU9ag59wdOs",
+  authDomain:        "mywebapps-e3b63.firebaseapp.com",
+  projectId:         "mywebapps-e3b63",
+  storageBucket:     "mywebapps-e3b63.firebasestorage.app",
+  messagingSenderId: "46681415809",
+  appId:             "1:46681415809:web:c4528b9da97abc310a2d80"
+};
+
+const FIRESTORE_COLLECTION_NAME = "Mini Notes";
+const GLOBAL_DOC_ID = "global";
+
+const FIXED_EMAIL    = "mininotes.auto@mywebapps-e3b63.firebaseapp.com";
+const FIXED_PASSWORD = "MiniNotes#Auto2024!Xy7";
+
+const IDB_NAME = "MiniNotesDB";
+const IDB_STORE = "notes";
+const IDB_SETTINGS_STORE = "settings";
+
+/* ============================================================
+   IMPORTS
+   ============================================================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, setPersistence, browserLocalPersistence,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, setDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ============================================================
+   INIT
+   ============================================================ */
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const globalDocRef = doc(db, FIRESTORE_COLLECTION_NAME, GLOBAL_DOC_ID);
+
+/* ============================================================
+   DOM
+   ============================================================ */
+const notesList = document.getElementById("notesList");
+const onlineChip = document.getElementById("onlineChip");
+const datesSwitch = document.getElementById("datesSwitch");
+const noteModalTitle = document.getElementById("noteModalTitle");
+const noteHeaderInput = document.getElementById("noteHeaderInput");
+const noteBodyInput = document.getElementById("noteBodyInput");
+const noteSaveBtn = document.getElementById("noteSaveBtn");
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let notes = [];
+let settings = { showDates: true };
+let editingNoteId = null;
+let longPressTimer = null;
+let syncing = false;
+
+/* ============================================================
+   NETWORK STATUS
+   ============================================================ */
+function updateNetworkStatus() {
+  const online = navigator.onLine;
+  if (online) {
+    onlineChip.className = "chip chip-online";
+    onlineChip.innerHTML = `<span class="dot"></span> Online`;
+  } else {
+    onlineChip.className = "chip chip-offline";
+    onlineChip.innerHTML = `<span class="dot"></span> Offline`;
+  }
+}
+window.addEventListener("online", () => { updateNetworkStatus(); trySyncPending(); });
+window.addEventListener("offline", updateNetworkStatus);
+updateNetworkStatus();
+
+/* ============================================================
+   INDEXEDDB
+   ============================================================ */
+let idb = null;
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (idb) return resolve(idb);
+    const req = indexedDB.open(IDB_NAME, 2);
+    req.onupgradeneeded = (e) => {
+      const database = e.target.result;
+      if (!database.objectStoreNames.contains(IDB_STORE)) {
+        database.createObjectStore(IDB_STORE, { keyPath: "id" });
+      }
+      if (!database.objectStoreNames.contains(IDB_SETTINGS_STORE)) {
+        database.createObjectStore(IDB_SETTINGS_STORE, { keyPath: "key" });
+      }
+    };
+    req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+async function idbPut(store, obj) {
+  const database = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(store, "readwrite");
+    tx.objectStore(store).put(obj);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+async function idbGetAll(store) {
+  const database = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(store, "readonly");
+    const req = tx.objectStore(store).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+async function idbDelete(store, key) {
+  const database = await openIDB();
+  return new Promise((resolve, reject) => {
+    const tx = database.transaction(store, "readwrite");
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+  });
+}
+
+/* ============================================================
+   AUTH — AUTO LOGIN
+   ============================================================ */
+setPersistence(auth, browserLocalPersistence).then(() => {
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      await loadAll();
+      trySyncPending();
+    } else {
+      if (!navigator.onLine) {
+        await loadAll();
+        return;
+      }
+      try {
+        await signInWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD);
+      } catch (e) {
+        if (e.code === "auth/user-not-found" || e.code === "auth/invalid-credential") {
+          try {
+            await createUserWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD);
+          } catch (e2) {
+            console.error("Auto-login failed:", e2.message);
+            await loadAll();
+          }
+        } else {
+          console.error("Auto-login failed:", e.message);
+          await loadAll();
+        }
+      }
+    }
+  });
+});
+
+/* ============================================================
+   LOAD ALL
+   ============================================================ */
+async function loadAll() {
+  // Load from IndexedDB first
+  notes = await idbGetAll(IDB_STORE);
+  const s = await idbGetAll(IDB_SETTINGS_STORE);
+  const datesSetting = s.find(x => x.key === "showDates");
+  if (datesSetting) settings.showDates = datesSetting.value;
+  applySettings();
+  render();
+
+  // Pull from Firestore if online
+  if (navigator.onLine && auth.currentUser) {
+    try {
+      const snap = await getDoc(globalDocRef);
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.notes)) {
+          for (const cn of data.notes) {
+            const local = notes.find(n => n.id === cn.id);
+            if (!local || (cn.updatedAt || 0) > (local.updatedAt || 0)) {
+              await idbPut(IDB_STORE, { ...cn, synced: true });
+            }
+          }
+          notes = await idbGetAll(IDB_STORE);
+        }
+        if (data.settings && typeof data.settings.showDates === "boolean") {
+          settings.showDates = data.settings.showDates;
+          await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates });
+        }
+      }
+      applySettings();
+      render();
+    } catch (e) {
+      console.error("Cloud load error:", e);
+    }
+  }
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function applySettings() {
+  if (settings.showDates) {
+    datesSwitch.classList.add("on");
+    notesList.querySelectorAll(".note-dates").forEach(el => el.classList.remove("hidden-dates"));
+  } else {
+    datesSwitch.classList.remove("on");
+    notesList.querySelectorAll(".note-dates").forEach(el => el.classList.add("hidden-dates"));
+  }
+}
+
+async function toggleDatesSetting() {
+  settings.showDates = !settings.showDates;
+  applySettings();
+  await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates });
+  // Push to Firestore (global — same on all devices)
+  if (navigator.onLine && auth.currentUser) {
+    try {
+      await setDoc(globalDocRef, { settings: { showDates: settings.showDates }, updatedAt: Date.now() }, { merge: true });
+    } catch (e) {
+      console.error("Settings sync error:", e);
+    }
+  }
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render() {
+  notes.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  if (notes.length === 0) {
+    notesList.innerHTML = `<div class="note-item" style="text-align:center; color:#65676b; font-size:14px; padding:30px 14px;">Koi note nahi. Swipe up karke "New Note" banayein.</div>`;
+    return;
+  }
+  notesList.innerHTML = "";
+  notes.forEach(n => {
+    const lines = (n.body || "").split("\n");
+    const linesHtml = lines.map(line => `
+      <div class="body-line">
+        <span class="body-line-text">${escapeHtml(line)}</span>
+        <button class="line-copy-btn" onclick="copyLine(event, ${JSON.stringify(line)})">📋</button>
+      </div>`).join("");
+
+    const history = n.editHistory || [n.createdAt];
+    const latest = history[history.length - 1];
+    const datesListHtml = history.map((ts, i) => `
+      <div class="dates-list-item ${i === history.length - 1 ? 'latest' : ''}">
+        ${formatDate(ts)} (${relativeTime(ts)})
+      </div>`).join("");
+
+    const card = document.createElement("div");
+    card.className = "note-item";
+    card.dataset.id = n.id;
+    card.innerHTML = `
+      <div class="note-header-row">
+        <div class="note-header">${escapeHtml(n.header)}</div>
+      </div>
+      <div class="note-body-lines">${linesHtml}</div>
+      <div class="note-dates ${settings.showDates ? '' : 'hidden-dates'}" onclick="toggleDates(event, this)">
+        <div class="dates-header">
+          <span class="arrow">▶</span>
+          <span>${formatDate(latest)} (${relativeTime(latest)})</span>
+        </div>
+        <div class="dates-list">${datesListHtml}</div>
+      </div>
+    `;
+    notesList.appendChild(card);
+
+    // Long press
+    card.addEventListener("touchstart", () => {
+      longPressTimer = setTimeout(() => {
+        editingNoteId = n.id;
+        openModal("longPressModal");
+      }, 600);
+    }, { passive: true });
+    card.addEventListener("touchend", () => clearTimeout(longPressTimer));
+    card.addEventListener("touchmove", () => clearTimeout(longPressTimer));
+    card.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      editingNoteId = n.id;
+      openModal("longPressModal");
+    });
+  });
+}
+
+/* ============================================================
+   DATES FORMAT
+   ============================================================ */
+function formatDate(ts) {
+  const d = new Date(ts);
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `(${dd}-${months[d.getMonth()]}-${String(d.getFullYear()).slice(-2)})`;
+}
+function relativeTime(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), rs = s % 60;
+  if (m < 60) return `${m}m ${rs}s`;
+  const h = Math.floor(m / 60), rm = m % 60;
+  if (h < 24) return `${h}h ${rm}m`;
+  const d = Math.floor(h / 24), rh = h % 24;
+  if (d < 30) return `${d}d ${rh}h`;
+  const mo = Math.floor(d / 30), rd = d % 30;
+  if (mo < 12) return `${mo}mo ${rd}d`;
+  const y = Math.floor(mo / 12), rmo = mo % 12, rdd = d % 30;
+  return `${y}y ${rmo}mo ${rdd}d`;
+}
+
+// Auto-update relative times every 10s
+setInterval(() => { if (settings.showDates) render(); }, 10000);
+
+/* ============================================================
+   COPY LINE
+   ============================================================ */
+window.copyLine = function(e, text) {
+  e.stopPropagation();
+  navigator.clipboard.writeText(text).then(() => showToast("Copied!"));
+};
+
+window.toggleDates = function(e, el) {
+  e.stopPropagation();
+  el.classList.toggle("expanded");
+};
+
+/* ============================================================
+   SWIPE UP → SETTING MODAL
+   ============================================================ */
+let touchStartY = 0;
+document.addEventListener("touchstart", (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  const deltaY = touchStartY - e.changedTouches[0].clientY;
+  if (deltaY > 80 && window.scrollY <= 0) openModal("settingModal");
+}, { passive: true });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "s" && e.ctrlKey) openModal("settingModal");
+});
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+window.openModal = function(id) { document.getElementById(id).classList.add("active"); };
+window.closeModal = function(id) { document.getElementById(id).classList.remove("active"); };
+
+window.openNewNoteModal = function() {
+  editingNoteId = null;
+  noteModalTitle.textContent = "New Note";
+  noteHeaderInput.value = "";
+  noteBodyInput.value = "";
+  noteSaveBtn.textContent = "Save";
+  closeModal("settingModal");
+  openModal("noteModal");
+};
+
+window.openEditModal = function() {
+  const n = notes.find(x => x.id === editingNoteId);
+  if (!n) return;
+  noteModalTitle.textContent = "Edit Note";
+  noteHeaderInput.value = n.header;
+  noteBodyInput.value = n.body;
+  noteSaveBtn.textContent = "Save";
+  closeModal("longPressModal");
+  openModal("noteModal");
+};
+
+/* ============================================================
+   SAVE NOTE (New or Edit)
+   ============================================================ */
+window.saveNote = async function() {
+  const header = noteHeaderInput.value.trim();
+  const body = noteBodyInput.value.trim();
+  if (!header && !body) { showToast("Khali note save nahi hoga"); return; }
+
+  const now = Date.now();
+  let note;
+  if (editingNoteId) {
+    note = notes.find(x => x.id === editingNoteId);
+    if (!note) return;
+    note.header = header;
+    note.body = body;
+    note.updatedAt = now;
+    note.editHistory = note.editHistory || [note.createdAt];
+    note.editHistory.push(now);
+    note.synced = false;
+  } else {
+    note = {
+      id: "note_" + now + "_" + Math.random().toString(36).slice(2, 8),
+      header, body,
+      createdAt: now, updatedAt: now,
+      editHistory: [now],
+      synced: false
+    };
+  }
+
+  await idbPut(IDB_STORE, note);
+
+  if (navigator.onLine && auth.currentUser) {
+    try {
+      await pushNoteToFirestore(note);
+      note.synced = true;
+      await idbPut(IDB_STORE, note);
+    } catch (e) { console.error("Push error:", e); }
+  }
+
+  closeModal("noteModal");
+  await loadAll();
+  showToast(editingNoteId ? "Updated!" : "Saved!");
+  editingNoteId = null;
+};
+
+/* ============================================================
+   PUSH NOTE TO FIRESTORE (merge)
+   ============================================================ */
+async function pushNoteToFirestore(note) {
+  const snap = await getDoc(globalDocRef);
+  let cloudNotes = [];
+  if (snap.exists() && Array.isArray(snap.data().notes)) cloudNotes = snap.data().notes;
+  const idx = cloudNotes.findIndex(n => n.id === note.id);
+  if (idx >= 0) cloudNotes[idx] = note; else cloudNotes.push(note);
+  await setDoc(globalDocRef, {
+    notes: cloudNotes,
+    settings: { showDates: settings.showDates },
+    updatedAt: Date.now()
+  }, { merge: true });
+}
+
+/* ============================================================
+   SYNC PENDING
+   ============================================================ */
+async function trySyncPending() {
+  if (syncing || !navigator.onLine || !auth.currentUser) return;
+  syncing = true;
+  try {
+    const all = await idbGetAll(IDB_STORE);
+    const pending = all.filter(n => !n.synced);
+    if (pending.length === 0) { syncing = false; return; }
+    for (const n of pending) {
+      await pushNoteToFirestore(n);
+      n.synced = true;
+      await idbPut(IDB_STORE, n);
+    }
+    await loadAll();
+  } catch (e) { console.error("Sync error:", e); }
+  finally { syncing = false; }
+}
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[c]));
+}
+function showToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1500);
+}
+
+// Initial load
+loadAll();
+</script>
+</body>
+</html>
