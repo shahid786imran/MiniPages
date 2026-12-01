@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Notes</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, Arial, sans-serif;
+    background: linear-gradient(135deg, #e0e7ff, #fce7f3);
+    color: #1e1b4b;
+    padding: 0 16px 80px 16px;
+    max-width: 820px; margin: 0 auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+  body.no-scroll { overflow: hidden; }
+
+  .top-space { height: 0.25in; }
+
+  /* ===================== NOTES ===================== */
+  #notesList { display: flex; flex-direction: column; gap: 3px; }
+
+  .note-item {
+    background: linear-gradient(135deg, rgba(196,181,253,.4), rgba(165,180,252,.22) 50%, rgba(255,255,255,.5));
+    border: 1.5px solid rgba(139,92,246,.5);
+    border-radius: 10px;
+    padding: 12px 14px;
+    backdrop-filter: blur(18px) saturate(200%);
+    box-shadow: 0 6px 18px rgba(99,102,241,.18), 0 2px 6px rgba(30,27,75,.08),
+                inset 0 2px 3px rgba(255,255,255,.85), inset 0 -1px 2px rgba(30,27,75,.08),
+                inset 0 0 0 1px rgba(99,102,241,.15);
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .note-item:nth-child(even) {
+    background: linear-gradient(135deg, rgba(249,168,212,.36), rgba(244,114,182,.2) 50%, rgba(255,255,255,.5));
+    border-color: rgba(236,72,153,.5);
+  }
+  .note-item:hover { filter: brightness(1.03); }
+
+  .note-header-row { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .note-header { flex: 1; font-weight: 700; font-size: 15px; color: #1e1b4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .three-dots { flex-shrink: 0; color: #64748b; font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+  .header-copy-btn { flex-shrink: 0; background: transparent; color: #4f46e5; border: none; padding: 3px 6px; font-size: 14px; cursor: pointer; }
+
+  .note-body-wrap { display: none; margin-top: 8px; }
+  .note-item.expanded .note-body-wrap { display: block; }
+
+  .note-body-lines { display: flex; flex-direction: column; gap: 3px; }
+  .body-line { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; }
+  .body-line:nth-child(odd) { background: rgba(196,181,253,.4); }
+  .body-line:nth-child(even) { background: rgba(249,168,212,.36); }
+  .body-line-text { font-size: 14px; color: #1e1b4b; flex: 1; word-break: break-word; white-space: pre-wrap; }
+  .line-copy-btn { background: transparent; color: #4f46e5; border: none; padding: 3px 6px; font-size: 14px; cursor: pointer; flex-shrink: 0; }
+
+  .note-dates { font-size: 11px; color: #64748b; cursor: pointer; user-select: none; margin-top: 6px; }
+  .note-dates .dates-header { display: inline-flex; align-items: center; gap: 4px; }
+  .note-dates .arrow { font-size: 10px; transition: transform 0.2s; display: inline-block; }
+  .note-dates.expanded .arrow { transform: rotate(90deg); }
+  .dates-list { display: none; margin-top: 4px; padding-left: 4px; border-left: 2px solid rgba(139,92,246,.3); }
+  .note-dates.expanded .dates-list { display: block; }
+  .dates-list-item { padding: 2px 0; font-size: 11px; color: #64748b; }
+  .dates-list-item.latest { color: #4f46e5; font-weight: 600; }
+  .note-dates.hidden-dates { display: none; }
+
+  /* ===================== MODALS ===================== */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(30,27,75,0.5); display: none; align-items: flex-end; justify-content: center; z-index: 100; }
+  .modal-overlay.active { display: flex; }
+  .modal-sheet {
+    background: #fff;
+    width: 100%; max-width: 820px;
+    border-radius: 20px 20px 0 0;
+    padding: 18px;
+    border: 1px solid rgba(79,70,229,.5);
+    box-shadow: 0 20px 60px rgba(165,180,252,.4);
+    animation: slideUp 0.25s ease;
+    max-height: 90vh; overflow-y: auto;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .modal-title { font-size: 16px; font-weight: 700; color: #1e1b4b; }
+  .modal-close-icon {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: #f0f2f5; color: #64748b;
+    border: none; font-size: 18px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.2s, color 0.2s; line-height: 1;
+  }
+  .modal-close-icon:hover { background: #e4e6eb; color: #1e1b4b; }
+
+  .option-item {
+    padding: 12px 14px; border-radius: 10px;
+    background: #f0f2f5; margin-bottom: 10px;
+    cursor: pointer; font-size: 14px; font-weight: 600; color: #1e1b4b;
+    transition: filter 0.15s;
+  }
+  .option-item:hover { filter: brightness(0.97); }
+
+  /* Tags box */
+  .tags-box { background: #f7f9fc; border: 1px solid #e1e7ef; border-radius: 12px; padding: 14px; margin-bottom: 16px; }
+  .tags-box-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid rgba(139,92,246,.2); }
+  .tags-box-title { font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; }
+  .tags-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .tag-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 600;
+    background: #e8f0fe; color: #4338ca;
+    cursor: pointer; user-select: none;
+    transition: all 0.2s;
+    border: 1.5px solid transparent;
+  }
+  .tag-chip:hover { filter: brightness(1.05); }
+  .tag-chip.active { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border-color: transparent; }
+  .manage-tags-btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 700; background: #fff; color: #4f46e5; border: 1px solid #c9d8ee; cursor: pointer; transition: background 0.2s; }
+  .manage-tags-btn:hover { background: #e8f0fe; }
+
+  /* Card switch */
+  .card-switch { display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none; background: #fff; color: #64748b; border: 1.5px solid #dadde1; transition: all 0.2s; white-space: nowrap; }
+  .card-switch.on { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(168,85,247,0.4); }
+
+  /* Inputs */
+  .input-header, .input-body {
+    width: 100%; padding: 10px; font-size: 14px;
+    border: 1.5px solid rgba(139,92,246,.3); border-radius: 10px;
+    margin-bottom: 10px; font-family: inherit;
+    background: rgba(255,255,255,.7); color: #1e1b4b;
+  }
+  .input-header { font-weight: 700; }
+  .input-body { min-height: 100px; resize: vertical; }
+  .input-header:focus, .input-body:focus { outline: none; border-color: #6366f1; }
+
+  .note-tags-select { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .note-tags-select .tag-chip { font-size: 12px; padding: 5px 10px; }
+
+  .modal-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  .modal-actions { display: flex; gap: 8px; }
+  .btn-save { background: #6366f1; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-save:hover { background: #4f46e5; }
+  .btn-cancel { background: #e4e6eb; color: #1e1b4b; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-cancel:hover { background: #d0d2d6; }
+
+  /* Manage tags rows */
+  .manage-tag-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; background: #f7f9fc; }
+  .manage-tag-row .tag-name { flex: 1; font-size: 14px; font-weight: 600; }
+  .remove-tag-btn { background: rgba(252,165,165,.25); color: #b91c1c; border: 1px solid rgba(252,165,165,.4); width: 26px; height: 26px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .remove-tag-btn:hover { filter: brightness(0.95); }
+  .add-tag-row { display: flex; gap: 8px; margin-top: 10px; }
+  .add-tag-input { flex: 1; padding: 9px 10px; font-size: 14px; border: 1px solid #dadde1; border-radius: 8px; font-family: inherit; }
+  .add-tag-input:focus { outline: none; border-color: #1a73e8; }
+  .add-tag-btn { background: #6366f1; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  .add-tag-btn:hover { background: #4f46e5; }
+
+  /* Bottom fixed area */
+  .bottom-area { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; align-items: center; gap: 3px; pointer-events: none; }
+  .chip-outline-soft { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; border: 1px solid #d5d8dc; background: rgba(255,255,255, 0.85); backdrop-filter: blur(4px); font-weight: 600; transition: color 0.2s; }
+  .chip-outline-soft .dot { width: 5px; height: 5px; border-radius: 50%; }
+  .chip-outline-soft.online { color: #137333; border-color: #b7e1c3; }
+  .chip-outline-soft.online .dot { background: #34a853; }
+  .chip-outline-soft.offline { color: #c5221f; border-color: #f3c5c2; }
+  .chip-outline-soft.offline .dot { background: #ea4335; }
+  .chip-outline-soft.syncing { color: #b06000; border-color: #f3dfb0; }
+  .chip-outline-soft.syncing .dot { background: #fbbc04; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .code-date { font-size: 9px; color: #64748b; font-weight: 500; letter-spacing: 0.2px; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 999px; backdrop-filter: blur(4px); }
+
+  /* Filter button */
+  .filter-btn { position: fixed; bottom: 60px; right: 16px; z-index: 60; background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border: none; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 8px rgba(168,85,247,0.4); display: none; align-items: center; gap: 6px; }
+  .filter-btn.show { display: inline-flex; }
+
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: #1e1b4b; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity 0.3s; z-index: 200; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="top-space"></div>
+<div id="notesList"></div>
+
+<div class="bottom-area">
+  <span class="chip-outline-soft online" id="statusChip"><span class="dot"></span> Online</span>
+  <span class="code-date" id="codeDate">(01-Dec-25) (0s)</span>
+</div>
+
+<button class="filter-btn" id="filterBtn" onclick="clearTagFilter()">✕ <span id="filterTagName"></span></button>
+
+<!-- Setting modal -->
+<div class="modal-overlay" id="settingModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title">Settings</div>
+      <button class="modal-close-icon" onclick="closeModal('settingModal')">×</button>
+    </div>
+
+    <div class="tags-box">
+      <div class="tags-box-header"><span class="tags-box-title">Tags</span></div>
+      <div class="tags-wrap" id="tagsWrap"></div>
+      <button class="manage-tags-btn" onclick="openManageTags()">⚙️ Manage Tags</button>
+    </div>
+
+    <div class="option-item" onclick="openNewNoteModal()">➕ New Note</div>
+    <div style="margin: 6px 0 14px 0;">
+      <div class="card-switch on" id="datesSwitch" onclick="toggleDatesSetting()">Dates</div>
+    </div>
+  </div>
+</div>
+
+<!-- New / Edit note modal -->
+<div class="modal-overlay" id="noteModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title" id="noteModalTitle">New Note</div>
+      <button class="modal-close-icon" onclick="closeModal('noteModal')">×</button>
+    </div>
+    <input type="text" class="input-header" id="noteHeaderInput" placeholder="Header text…">
+    <textarea class="input-body" id="noteBodyInput" placeholder="Body text…"></textarea>
+
+    <div class="tags-box" style="margin-top:4px;">
+      <div class="tags-box-header"><span class="tags-box-title">Tags</span></div>
+      <div class="note-tags-select" id="noteTagsSelect"></div>
+      <div class="add-tag-row" style="margin-top:6px;">
+        <input type="text" class="add-tag-input" id="noteNewTagInput" placeholder="Naya tag…">
+        <button class="add-tag-btn" onclick="addTagFromNoteModal()">Add</button>
+      </div>
+    </div>
+
+    <div class="modal-bottom-row">
+      <div class="card-switch" id="copyModeSwitch" onclick="toggleCopyMode()">Separate Copy</div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeModal('noteModal')">Cancel</button>
+        <button class="btn-save" onclick="saveNote()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Long press modal -->
+<div class="modal-overlay" id="longPressModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title">Note Options</div>
+      <button class="modal-close-icon" onclick="closeModal('longPressModal')">×</button>
+    </div>
+    <div class="option-item" onclick="openEditModal()">✏️ Edit</div>
+  </div>
+</div>
+
+<!-- Manage Tags modal -->
+<div class="modal-overlay" id="manageTagsModal">
+  <div class="modal-sheet">
+    <div class="modal-header">
+      <div class="modal-title">Manage Tags</div>
+      <button class="modal-close-icon" onclick="closeModal('manageTagsModal')">×</button>
+    </div>
+    <div id="manageTagsList"></div>
+    <div class="add-tag-row">
+      <input type="text" class="add-tag-input" id="newTagInput" placeholder="Naya tag…">
+      <button class="add-tag-btn" onclick="addNewTag()">Add</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script type="module">
+/* ============================================================
+   CREDENTIALS
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAFiJNThb3TJsqiPLIcqk20XU9ag59wdOs",
+  authDomain: "mywebapps-e3b63.firebaseapp.com",
+  projectId: "mywebapps-e3b63",
+  storageBucket: "mywebapps-e3b63.firebasestorage.app",
+  messagingSenderId: "46681415809",
+  appId: "1:46681415809:web:c4528b9da97abc310a2d80"
+};
+const FIRESTORE_COLLECTION_NAME = "Mini Notes";
+const GLOBAL_DOC_ID = "global";
+const FIXED_EMAIL    = "mininotes.auto@mywebapps-e3b63.firebaseapp.com";
+const FIXED_PASSWORD = "MiniNotes#Auto2024!Xy7";
+const IDB_NAME = "MiniNotesDB";
+const IDB_STORE = "notes";
+const IDB_SETTINGS_STORE = "settings";
+const IDB_TAGS_STORE = "tags";
+
+/* ============================================================
+   IMPORTS
+   ============================================================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const globalDocRef = doc(db, FIRESTORE_COLLECTION_NAME, GLOBAL_DOC_ID);
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let notes = [];
+let tags = [];
+let settings = { showDates: true };
+let editingNoteId = null;
+let selectedNoteTags = new Set();
+let editingCopyMode = false; // separate copy
+let activeFilterTag = null;
+let longPressTimer = null;
+let syncing = false;
+let idb = null;
+let codeBuildTs = Date.now();
+
+/* ============================================================
+   DOM
+   ============================================================ */
+const notesList = document.getElementById("notesList");
+const statusChip = document.getElementById("statusChip");
+const codeDate = document.getElementById("codeDate");
+const tagsWrap = document.getElementById("tagsWrap");
+const noteTagsSelect = document.getElementById("noteTagsSelect");
+const manageTagsList = document.getElementById("manageTagsList");
+const newTagInput = document.getElementById("newTagInput");
+const noteModalTitle = document.getElementById("noteModalTitle");
+const noteHeaderInput = document.getElementById("noteHeaderInput");
+const noteBodyInput = document.getElementById("noteBodyInput");
+const filterBtn = document.getElementById("filterBtn");
+const filterTagName = document.getElementById("filterTagName");
+
+/* ============================================================
+   NETWORK
+   ============================================================ */
+function updateNetworkStatus() {
+  if (navigator.onLine) {
+    statusChip.className = "chip-outline-soft online";
+    statusChip.innerHTML = '<span class="dot"></span> Online';
+  } else {
+    statusChip.className = "chip-outline-soft offline";
+    statusChip.innerHTML = '<span class="dot"></span> Offline';
+  }
+}
+function setSyncing() {
+  statusChip.className = "chip-outline-soft syncing";
+  statusChip.innerHTML = '<span class="dot"></span> Syncing…';
+}
+window.addEventListener("online", () => { updateNetworkStatus(); trySyncPending(); });
+window.addEventListener("offline", updateNetworkStatus);
+
+/* ============================================================
+   IDB
+   ============================================================ */
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (idb) return resolve(idb);
+    const req = indexedDB.open(IDB_NAME, 3);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(IDB_STORE)) d.createObjectStore(IDB_STORE, { keyPath: "id" });
+      if (!d.objectStoreNames.contains(IDB_SETTINGS_STORE)) d.createObjectStore(IDB_SETTINGS_STORE, { keyPath: "key" });
+      if (!d.objectStoreNames.contains(IDB_TAGS_STORE)) d.createObjectStore(IDB_TAGS_STORE, { keyPath: "name" });
+    };
+    req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+async function idbPut(store, obj) {
+  const d = await openIDB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, "readwrite");
+    tx.objectStore(store).put(obj);
+    tx.oncomplete = () => res();
+    tx.onerror = (e) => rej(e.target.error);
+  });
+}
+async function idbGetAll(store) {
+  const d = await openIDB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, "readonly");
+    const r = tx.objectStore(store).getAll();
+    r.onsuccess = () => res(r.result || []);
+    r.onerror = (e) => rej(e.target.error);
+  });
+}
+async function idbDelete(store, key) {
+  const d = await openIDB();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, "readwrite");
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => res();
+    tx.onerror = (e) => rej(e.target.error);
+  });
+}
+
+/* ============================================================
+   BUILD DATE — browser file last modified (HTTP header)
+   ============================================================ */
+async function detectBuildDate() {
+  try {
+    const res = await fetch(window.location.href, { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("last-modified");
+    if (lm) {
+      const t = new Date(lm).getTime();
+      if (!isNaN(t)) { codeBuildTs = t; return; }
+    }
+  } catch (e) { /* ignore */ }
+  codeBuildTs = Date.now();
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+setPersistence(auth, browserLocalPersistence).then(() => {
+  onAuthStateChanged(auth, async (user) => {
+    if (user) { await loadAll(); trySyncPending(); }
+    else {
+      if (!navigator.onLine) { await loadAll(); return; }
+      try { await signInWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD); }
+      catch (e) {
+        if (e.code === "auth/user-not-found" || e.code === "auth/invalid-credential") {
+          try { await createUserWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD); }
+          catch (e2) { console.error(e2); await loadAll(); }
+        } else { console.error(e); await loadAll(); }
+      }
+    }
+  });
+});
+
+/* ============================================================
+   LOAD ALL
+   ============================================================ */
+async function loadAll() {
+  notes = await idbGetAll(IDB_STORE);
+  tags = (await idbGetAll(IDB_TAGS_STORE)).map(t => t.name);
+  const s = await idbGetAll(IDB_SETTINGS_STORE);
+  const ds = s.find(x => x.key === "showDates");
+  if (ds) settings.showDates = ds.value;
+  applySettings();
+  render();
+
+  if (navigator.onLine && auth.currentUser) {
+    try {
+      const snap = await getDoc(globalDocRef);
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.notes)) {
+          for (const cn of data.notes) {
+            const local = notes.find(n => n.id === cn.id);
+            if (!local || (cn.updatedAt || 0) > (local.updatedAt || 0)) await idbPut(IDB_STORE, { ...cn, synced: true });
+          }
+          notes = await idbGetAll(IDB_STORE);
+        }
+        if (Array.isArray(data.tags)) {
+          for (const t of data.tags) await idbPut(IDB_TAGS_STORE, { name: t });
+          tags = data.tags;
+        }
+        if (data.settings && typeof data.settings.showDates === "boolean") {
+          settings.showDates = data.settings.showDates;
+          await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates });
+        }
+      }
+      applySettings();
+      render();
+    } catch (e) { console.error("Cloud load:", e); }
+  }
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function applySettings() {
+  const sw = document.getElementById("datesSwitch");
+  if (settings.showDates) sw.classList.add("on"); else sw.classList.remove("on");
+  document.querySelectorAll(".note-dates").forEach(el => {
+    if (settings.showDates) el.classList.remove("hidden-dates");
+    else el.classList.add("hidden-dates");
+  });
+}
+async function toggleDatesSetting() {
+  settings.showDates = !settings.showDates;
+  applySettings();
+  await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates });
+  if (navigator.onLine && auth.currentUser) {
+    try { await setDoc(globalDocRef, { settings: { showDates: settings.showDates }, updatedAt: Date.now() }, { merge: true }); }
+    catch (e) { console.error(e); }
+  }
+}
+
+/* ============================================================
+   TAGS
+   ============================================================ */
+function renderTagsInSetting() {
+  if (tags.length === 0) { tagsWrap.innerHTML = `<span style="font-size:12px;color:#8a8f94;">Koi tag nahi. Manage Tags se add karein.</span>`; return; }
+  tagsWrap.innerHTML = tags.map(t => `<span class="tag-chip ${activeFilterTag===t?'active':''}" onclick="filterByTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join("");
+}
+function renderNoteTagsSelect() {
+  if (tags.length === 0) { noteTagsSelect.innerHTML = `<span style="font-size:12px;color:#8a8f94;">Koi tag nahi — pehle Manage Tags se add karein.</span>`; return; }
+  noteTagsSelect.innerHTML = tags.map(t => `<span class="tag-chip ${selectedNoteTags.has(t)?'active':''}" onclick="toggleNoteTag('${escapeHtml(t)}')">${escapeHtml(t)}</span>`).join("");
+}
+function toggleNoteTag(t) {
+  if (selectedNoteTags.has(t)) selectedNoteTags.delete(t); else selectedNoteTags.add(t);
+  renderNoteTagsSelect();
+}
+function filterByTag(t) {
+  activeFilterTag = (activeFilterTag === t) ? null : t;
+  renderTagsInSetting();
+  updateFilterBtn();
+  render();
+  closeModal("settingModal");
+}
+function clearTagFilter() { activeFilterTag = null; updateFilterBtn(); render(); }
+function updateFilterBtn() {
+  if (activeFilterTag) { filterTagName.textContent = activeFilterTag; filterBtn.classList.add("show"); }
+  else filterBtn.classList.remove("show");
+}
+function openManageTags() {
+  closeModal("settingModal");
+  renderManageTags();
+  openModal("manageTagsModal");
+}
+function renderManageTags() {
+  if (tags.length === 0) { manageTagsList.innerHTML = `<div style="font-size:13px;color:#8a8f94;padding:8px 0;">Abhi koi tag nahi.</div>`; return; }
+  manageTagsList.innerHTML = tags.map(t => `<div class="manage-tag-row"><span class="tag-name">${escapeHtml(t)}</span><button class="remove-tag-btn" onclick="deleteTag('${escapeHtml(t)}')">×</button></div>`).join("");
+}
+async function addNewTag() {
+  const val = newTagInput.value.trim();
+  if (!val) return;
+  if (tags.includes(val)) { showToast("Tag pehle se hai"); return; }
+  tags.push(val);
+  await idbPut(IDB_TAGS_STORE, { name: val });
+  newTagInput.value = "";
+  renderManageTags();
+  renderTagsInSetting();
+  await syncTagsToCloud();
+}
+async function addTagFromNoteModal() {
+  const inp = document.getElementById("noteNewTagInput");
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!tags.includes(val)) {
+    tags.push(val);
+    await idbPut(IDB_TAGS_STORE, { name: val });
+    await syncTagsToCloud();
+  }
+  selectedNoteTags.add(val);
+  inp.value = "";
+  renderNoteTagsSelect();
+}
+async function deleteTag(t) {
+  tags = tags.filter(x => x !== t);
+  await idbDelete(IDB_TAGS_STORE, t);
+  for (const n of notes) {
+    if (Array.isArray(n.tags) && n.tags.includes(t)) {
+      n.tags = n.tags.filter(x => x !== t);
+      n.updatedAt = Date.now();
+      n.synced = false;
+      await idbPut(IDB_STORE, n);
+    }
+  }
+  if (activeFilterTag === t) clearTagFilter();
+  renderManageTags();
+  renderTagsInSetting();
+  render();
+  await syncTagsToCloud();
+  trySyncPending();
+}
+async function syncTagsToCloud() {
+  if (!navigator.onLine || !auth.currentUser) return;
+  try { await setDoc(globalDocRef, { tags, updatedAt: Date.now() }, { merge: true }); }
+  catch (e) { console.error(e); }
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render() {
+  let filtered = notes;
+  if (activeFilterTag) filtered = notes.filter(n => Array.isArray(n.tags) && n.tags.includes(activeFilterTag));
+  filtered.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+  if (filtered.length === 0) {
+    notesList.innerHTML = `<div class="note-item" style="text-align:center;color:#64748b;font-size:14px;padding:30px 14px;">${activeFilterTag ? 'Is tag ke koi notes nahi.' : 'Koi note nahi. Swipe up karke "New Note" banayein.'}</div>`;
+    return;
+  }
+
+  notesList.innerHTML = "";
+  filtered.forEach(n => {
+    const lines = (n.body || "").split("\n");
+    const separate = n.copyMode === true;
+    const singleLine = lines.length === 1;
+
+    const linesHtml = lines.map(line => `
+      <div class="body-line">
+        <span class="body-line-text">${escapeHtml(line)}</span>
+        ${separate ? `<button class="line-copy-btn" onclick="event.stopPropagation(); copyLine(${JSON.stringify(line)})">📋</button>` : ""}
+      </div>`).join("");
+
+    let headerCopy = "";
+    if (!separate && (singleLine || lines.length >= 1)) {
+      // Single mode: header par hamesha ek copy button, poora body copy karega
+      headerCopy = `<button class="header-copy-btn" onclick="event.stopPropagation(); copyLine(${JSON.stringify(n.body||'')})">📋</button>`;
+    }
+
+    const history = n.editHistory || [n.createdAt];
+    const latest = history[history.length - 1];
+    const datesListHtml = history.map((ts, i) => `<div class="dates-list-item ${i === history.length - 1 ? 'latest' : ''}">${formatDate(ts)} (${relativeTime(ts)})</div>`).join("");
+
+    const card = document.createElement("div");
+    card.className = "note-item";
+    card.dataset.id = n.id;
+    card.innerHTML = `
+      <div class="note-header-row" onclick="toggleExpand(this)">
+        <div class="note-header">${escapeHtml(n.header)}</div>
+        ${headerCopy}
+        <div class="three-dots">⋯</div>
+      </div>
+      <div class="note-body-wrap">
+        <div class="note-body-lines">${linesHtml}</div>
+        <div class="note-dates ${settings.showDates ? '' : 'hidden-dates'}" onclick="event.stopPropagation(); toggleDates(this)">
+          <div class="dates-header"><span class="arrow">▶</span><span>${formatDate(latest)} (${relativeTime(latest)})</span></div>
+          <div class="dates-list">${datesListHtml}</div>
+        </div>
+      </div>
+    `;
+    notesList.appendChild(card);
+
+    card.addEventListener("touchstart", () => {
+      longPressTimer = setTimeout(() => { editingNoteId = n.id; openModal("longPressModal"); }, 600);
+    }, { passive: true });
+    card.addEventListener("touchend", () => clearTimeout(longPressTimer));
+    card.addEventListener("touchmove", () => clearTimeout(longPressTimer));
+    card.addEventListener("contextmenu", (e) => { e.preventDefault(); editingNoteId = n.id; openModal("longPressModal"); });
+  });
+}
+
+/* ============================================================
+   DATE FORMAT
+   ============================================================ */
+function formatDate(ts) {
+  const d = new Date(ts);
+  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `(${String(d.getDate()).padStart(2,'0')}-${m[d.getMonth()]}-${String(d.getFullYear()).slice(-2)})`;
+}
+function relativeTime(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), rs = s % 60;
+  if (m < 60) return `${m}m ${rs}s`;
+  const h = Math.floor(m / 60), rm = m % 60;
+  if (h < 24) return `${h}h ${rm}m`;
+  const d = Math.floor(h / 24), rh = h % 24;
+  if (d < 30) return `${d}d ${rh}h`;
+  const mo = Math.floor(d / 30), rd = d % 30;
+  if (mo < 12) return `${mo}mo ${rd}d`;
+  const y = Math.floor(mo / 12), rmo = mo % 12, rdd = d % 30;
+  return `${y}y ${rmo}mo ${rdd}d`;
+}
+setInterval(() => {
+  if (settings.showDates) render();
+  codeDate.textContent = `${formatDate(codeBuildTs)} (${relativeTime(codeBuildTs)})`;
+}, 10000);
+
+/* ============================================================
+   EXPAND / COPY
+   ============================================================ */
+window.toggleExpand = (row) => row.closest(".note-item").classList.toggle("expanded");
+window.toggleDates = (el) => el.classList.toggle("expanded");
+window.copyLine = (text) => navigator.clipboard.writeText(text).then(() => showToast("Copied!"));
+
+/* ============================================================
+   SWIPE UP
+   ============================================================ */
+let touchStartY = 0;
+document.addEventListener("touchstart", (e) => { touchStartY = e.touches[0].clientY; }, { passive: true });
+document.addEventListener("touchend", (e) => {
+  const d = touchStartY - e.changedTouches[0].clientY;
+  if (d > 80 && window.scrollY <= 0) { renderTagsInSetting(); openModal("settingModal"); }
+}, { passive: true });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "s" && e.ctrlKey) { renderTagsInSetting(); openModal("settingModal"); }
+});
+
+/* ============================================================
+   MODALS
+   ============================================================ */
+window.openModal = (id) => document.getElementById(id).classList.add("active");
+window.closeModal = (id) => document.getElementById(id).classList.remove("active");
+document.querySelectorAll(".modal-overlay").forEach(ov => {
+  ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.remove("active"); });
+});
+
+window.openNewNoteModal = () => {
+  editingNoteId = null;
+  selectedNoteTags = new Set();
+  editingCopyMode = false;
+  document.getElementById("copyModeSwitch").classList.remove("on");
+  noteModalTitle.textContent = "New Note";
+  noteHeaderInput.value = "";
+  noteBodyInput.value = "";
+  document.getElementById("noteNewTagInput").value = "";
+  renderNoteTagsSelect();
+  closeModal("settingModal");
+  openModal("noteModal");
+};
+
+window.openEditModal = () => {
+  const n = notes.find(x => x.id === editingNoteId);
+  if (!n) return;
+  noteModalTitle.textContent = "Edit Note";
+  noteHeaderInput.value = n.header || "";
+  noteBodyInput.value = n.body || "";
+  selectedNoteTags = new Set(n.tags || []);
+  editingCopyMode = n.copyMode === true;
+  document.getElementById("copyModeSwitch").classList.toggle("on", editingCopyMode);
+  document.getElementById("noteNewTagInput").value = "";
+  renderNoteTagsSelect();
+  closeModal("longPressModal");
+  openModal("noteModal");
+};
+
+window.toggleCopyMode = () => {
+  editingCopyMode = !editingCopyMode;
+  document.getElementById("copyModeSwitch").classList.toggle("on", editingCopyMode);
+};
+
+/* ============================================================
+   SAVE NOTE
+   ============================================================ */
+window.saveNote = async () => {
+  try {
+    const header = noteHeaderInput.value.trim();
+    const body = noteBodyInput.value.trim();
+    if (!header && !body) { showToast("Khali note save nahi hoga"); return; }
+
+    const now = Date.now();
+    let note;
+    if (editingNoteId) {
+      note = notes.find(x => x.id === editingNoteId);
+      if (!note) { showToast("Note nahi mila"); return; }
+      note.header = header;
+      note.body = body;
+      note.tags = Array.from(selectedNoteTags);
+      note.copyMode = editingCopyMode;
+      note.updatedAt = now;
+      note.editHistory = note.editHistory || [note.createdAt];
+      note.editHistory.push(now);
+      note.synced = false;
+    } else {
+      note = {
+        id: "note_" + now + "_" + Math.random().toString(36).slice(2, 8),
+        header, body,
+        tags: Array.from(selectedNoteTags),
+        copyMode: editingCopyMode,
+        createdAt: now, updatedAt: now,
+        editHistory: [now], synced: false
+      };
+    }
+
+    // 1. Local save (always works)
+    await idbPut(IDB_STORE, note);
+    closeModal("noteModal");
+    await loadAll();
+    showToast(editingNoteId ? "Updated!" : "Saved!");
+
+    // 2. Cloud save (try)
+    if (navigator.onLine && auth.currentUser) {
+      try {
+        await pushNoteToFirestore(note);
+        note.synced = true;
+        await idbPut(IDB_STORE, note);
+      } catch (e) {
+        console.error("Cloud save failed:", e);
+        showToast("Local saved, cloud sync pending");
+      }
+    }
+    editingNoteId = null;
+  } catch (e) {
+    console.error("Save error:", e);
+    showToast("Save error: " + (e.message || e));
+  }
+};
+
+async function pushNoteToFirestore(note) {
+  const snap = await getDoc(globalDocRef);
+  let cloudNotes = [];
+  if (snap.exists() && Array.isArray(snap.data().notes)) cloudNotes = snap.data().notes;
+  const idx = cloudNotes.findIndex(n => n.id === note.id);
+  if (idx >= 0) cloudNotes[idx] = note; else cloudNotes.push(note);
+  await setDoc(globalDocRef, { notes: cloudNotes, tags, settings: { showDates: settings.showDates }, updatedAt: Date.now() }, { merge: true });
+}
+
+/* ============================================================
+   SYNC PENDING
+   ============================================================ */
+async function trySyncPending() {
+  if (syncing || !navigator.onLine || !auth.currentUser) return;
+  syncing = true;
+  const all = await idbGetAll(IDB_STORE);
+  const pending = all.filter(n => !n.synced);
+  if (pending.length > 0) setSyncing();
+  try {
+    for (const n of pending) {
+      await pushNoteToFirestore(n);
+      n.synced = true;
+      await idbPut(IDB_STORE, n);
+    }
+    if (pending.length > 0) { await loadAll(); updateNetworkStatus(); }
+  } catch (e) { console.error(e); updateNetworkStatus(); }
+  finally { syncing = false; }
+}
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function showToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async () => {
+  await detectBuildDate();
+  updateNetworkStatus();
+  codeDate.textContent = `${formatDate(codeBuildTs)} (${relativeTime(codeBuildTs)})`;
+  await loadAll();
+
+  function checkScroll() {
+    if (document.body.scrollHeight <= window.innerHeight) document.body.classList.add("no-scroll");
+    else document.body.classList.remove("no-scroll");
+  }
+  checkScroll();
+  window.addEventListener("resize", checkScroll);
+})();
+</script>
+</body>
+</html>
