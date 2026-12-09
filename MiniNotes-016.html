@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Notes</title>
+<script>try{if(localStorage.getItem("mn_dark")==="1")document.documentElement.setAttribute("data-theme","dark")}catch(e){}</script>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23a855f7'/%3E%3Cstop offset='1' stop-color='%23ec4899'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='url(%23g)'/%3E%3Crect x='16' y='14' width='32' height='40' rx='4' fill='white'/%3E%3Cline x1='22' y1='24' x2='42' y2='24' stroke='%23a855f7' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='22' y1='32' x2='42' y2='32' stroke='%23a855f7' stroke-width='2.5' stroke-linecap='round'/%3E%3Cline x1='22' y1='40' x2='34' y2='40' stroke='%23a855f7' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: auto; min-height: 0; }
+  body {
+    font-family: system-ui, Arial, sans-serif;
+    background: linear-gradient(135deg, #e0e7ff, #fce7f3);
+    color: #1e1b4b;
+    padding: 0 16px 0 16px;
+    max-width: 820px; margin: 0 auto;
+    overflow-y: auto;
+  }
+  body.no-scroll { overflow: hidden; }
+
+  .top-space { height: 0.25in; }
+
+  #notesList { position: relative; display: flex; flex-direction: column; gap: 3px; }
+
+  .note-item {
+    background: linear-gradient(135deg, rgba(196,181,253,.4), rgba(165,180,252,.22) 50%, rgba(255,255,255,.5));
+    border: 1.5px solid rgba(139,92,246,.5);
+    border-radius: 10px;
+    padding: 12px 14px;
+    backdrop-filter: blur(18px) saturate(200%);
+    box-shadow: 0 6px 18px rgba(99,102,241,.18), 0 2px 6px rgba(30,27,75,.08),
+                inset 0 2px 3px rgba(255,255,255,.85), inset 0 -1px 2px rgba(30,27,75,.08),
+                inset 0 0 0 1px rgba(99,102,241,.15);
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .note-item:nth-child(even) {
+    background: linear-gradient(135deg, rgba(249,168,212,.36), rgba(244,114,182,.2) 50%, rgba(255,255,255,.5));
+    border-color: rgba(236,72,153,.5);
+  }
+  .note-item:hover { filter: brightness(1.03); }
+
+  .note-header-row {
+    display: flex; align-items: center; gap: 8px;
+    cursor: pointer; user-select: none;
+    min-height: var(--header-height, 36px);
+    line-height: 1;
+    padding-bottom: 0;
+    border-bottom: 0 solid rgba(139,92,246,.2);
+    margin-bottom: 0;
+    transition: padding-bottom .3s ease, margin-bottom .3s ease, border-bottom-width .3s ease;
+  }
+  .note-item.expanded .note-header-row { padding-bottom: 8px; border-bottom-width: 1px; margin-bottom: 8px; }
+  .note-header { flex: 1; font-weight: 700; font-size: 15px; color: #1e1b4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; line-height: 1.2; }
+
+  .note-body-wrap {
+    display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; margin-top: 0;
+    transition: grid-template-rows .3s ease, opacity .3s ease, visibility 0s linear .3s;
+  }
+  .note-item.expanded .note-body-wrap {
+    grid-template-rows: 1fr; opacity: 1; visibility: visible;
+    transition: grid-template-rows .3s ease, opacity .3s ease, visibility 0s;
+  }
+  .note-body-inner { overflow: hidden; min-height: 0; }
+
+  .note-body-scroll {
+    max-height: calc(var(--max-lines, 10) * 30px);
+    overflow-y: auto;
+    border-radius: 6px;
+  }
+
+  .note-body-lines { display: block; }
+  .body-line-text { font-size: 14px; color: #1e1b4b; word-break: break-word; white-space: pre-wrap; line-height: 1.6; }
+  .body-line-text { -webkit-user-select: text; user-select: text; }
+  .body-line-text a { color: #4f46e5; text-decoration: underline; word-break: break-all; }
+
+  .copy-tag {
+    color: #16a34a;
+    background: rgba(134,239,172,.28);
+    font-weight: 600;
+    cursor: pointer;
+    border-radius: 3px;
+    padding: 0 2px;
+    display: inline;
+    transition: background-color 0.35s ease;
+  }
+  .copy-tag.flash { background-color: rgba(250,204,21,.65); }
+
+  .note-meta-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .note-dates { font-size: 11px; color: #64748b; cursor: pointer; user-select: none; flex-shrink: 0; }
+  .note-dates .dates-header { display: inline-flex; align-items: center; gap: 4px; }
+  .note-dates .arrow { font-size: 10px; transition: transform 0.2s; display: inline-block; }
+  .note-dates.expanded .arrow { transform: rotate(90deg); }
+  .note-dates.expanded .dates-header .dates-text { display: none; }
+  .dates-list { display: none; margin-top: 4px; padding-left: 4px; border-left: 2px solid rgba(139,92,246,.3); }
+  .note-dates.expanded .dates-list { display: block; }
+  .dates-list-item { padding: 2px 0; font-size: 11px; color: #64748b; }
+  .dates-list-item.latest { color: #4f46e5; font-weight: 600; }
+  .note-dates.hidden-dates { display: none; }
+  .note-tags-display { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .note-tag-mini { font-size: 10px; padding: 2px 7px; border-radius: 999px; background: #e8f0fe; color: #4338ca; font-weight: 600; white-space: nowrap; }
+  .note-icon-btn { flex-shrink: 0; background: transparent; color: #4f46e5; border: none; padding: 3px 6px; font-size: 14px; cursor: pointer; }
+  .note-icon-btn.bin { color: #dc2626; }
+  .note-icon-btn:first-of-type { margin-left: auto; }
+
+  .grip { flex-shrink: 0; color: #8b5cf6; padding: 6px 4px 6px 0; touch-action: none; cursor: grab; display: inline-flex; align-items: center; -webkit-user-select: none; user-select: none; }
+  .dragging-list, .dragging-list * { -webkit-user-select: none; user-select: none; }
+  .dragging-list .note-item, .dragging-list .note-body-wrap, .dragging-list .note-header-row { transition: none !important; }
+  .note-item.dragging { position: relative; z-index: 10; outline: 2px solid #a855f7; box-shadow: 0 12px 28px rgba(99,102,241,.35); }
+
+  /* ===== MINI CARDS (view) ===== */
+  .mini-list { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; }
+  .mini-item { background: rgba(255,255,255,.55); border: 1.5px solid rgba(139,92,246,.35); border-radius: 8px; overflow: hidden; }
+  .mini-head-row { display: flex; align-items: center; gap: 6px; padding: 7px 10px; cursor: pointer; user-select: none; }
+  .mini-head { flex: 1; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #1e1b4b; }
+  .mini-arrow { font-size: 10px; transition: transform .2s; color: #8b5cf6; }
+  .mini-item.expanded .mini-arrow { transform: rotate(90deg); }
+  .mini-copy-btn { flex-shrink: 0; background: #e8f0fe; color: #4f46e5; border: none; width: 22px; height: 22px; border-radius: 6px; font-size: 11px; cursor: pointer; }
+  .mini-body-wrap { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .25s ease, opacity .25s ease; }
+  .mini-item.expanded .mini-body-wrap { grid-template-rows: 1fr; opacity: 1; }
+  .mini-body-inner { overflow: hidden; min-height: 0; }
+  .mini-body { padding: 0 10px 10px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; color: #1e1b4b; }
+  .mini-body a { color: #4f46e5; text-decoration: underline; word-break: break-all; }
+
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(30,27,75,0.45);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 100;
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0s linear 0.3s;
+  }
+  .modal-overlay.active { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 0.3s ease, visibility 0s; }
+  .modal-sheet {
+    background: none;
+    width: 100%; max-width: 820px;
+    border-radius: 20px 20px 0 0;
+    padding: 0; border: none; box-shadow: none;
+    max-height: 90vh; overflow-y: auto;
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(.2,.8,.2,1);
+  }
+  .modal-overlay.active .modal-sheet { transform: translateY(0); }
+
+  #longPressModal { align-items: center; padding: 0 16px; }
+  #longPressModal .modal-sheet { max-width: 340px; border-radius: 20px; transform: none; transition: none; }
+  #longPressModal .modal-inner { border: 1.5px solid rgba(139,92,246,.5); border-radius: 20px; overflow: hidden; }
+
+  .modal-inner {
+    background: linear-gradient(135deg, rgba(196,181,253,.45), rgba(165,180,252,.25) 50%, rgba(255,255,255,.6)),
+                linear-gradient(135deg, #e0e7ff, #fce7f3);
+    border: 1.5px solid rgba(139,92,246,.5);
+    border-top: 0; border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    padding: 0 14px 14px;
+    box-shadow: none;
+  }
+
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 0 -14px 10px -14px;
+    padding: 3px 14px;
+    background: rgba(99,102,241,.2);
+    border-bottom: 1px solid rgba(139,92,246,.25);
+    border-radius: 20px 20px 0 0;
+  }
+  .modal-title { font-size: 14px; font-weight: 700; color: #1e1b4b; }
+  .modal-close-icon { width: 22px; height: 22px; border-radius: 50%; background: #f0f2f5; color: #64748b; border: none; font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .modal-copy-icon { width: 22px; height: 22px; border-radius: 50%; background: #e8f0fe; color: #4f46e5; border: none; font-size: 11px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+
+  .option-item {
+    padding: 12px 14px; border-radius: 12px; margin-bottom: 5px; cursor: pointer; font-size: 14px; font-weight: 600; color: #1e1b4b;
+    background: linear-gradient(135deg, rgba(196,181,253,.25), rgba(249,168,212,.2), rgba(255,255,255,.5));
+    border: 1.5px solid rgba(139,92,246,.35);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 2px 8px rgba(99,102,241,.1), inset 0 1px 2px rgba(255,255,255,.7);
+  }
+
+  .glass-box {
+    background: linear-gradient(135deg, rgba(196,181,253,.25), rgba(249,168,212,.2), rgba(255,255,255,.5));
+    border: 1.5px solid rgba(139,92,246,.35);
+    border-radius: 12px;
+    padding: 10px 12px;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 2px 8px rgba(99,102,241,.1), inset 0 1px 2px rgba(255,255,255,.7);
+    margin-bottom: 5px;
+  }
+
+  .split-row { display: flex; gap: 5px; margin-bottom: 5px; }
+  .split-row .option-item { flex: 1; margin-bottom: 0; }
+  .sw-box {
+    display: flex; align-items: center; justify-content: center; padding: 0 14px; border-radius: 12px; cursor: pointer;
+    background: linear-gradient(135deg, rgba(196,181,253,.25), rgba(249,168,212,.2), rgba(255,255,255,.5));
+    border: 1.5px solid rgba(139,92,246,.35);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 2px 8px rgba(99,102,241,.1), inset 0 1px 2px rgba(255,255,255,.7);
+  }
+  .sw { width: 34px; height: 18px; border-radius: 999px; background: #cbd5e1; position: relative; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .sw.on { background: linear-gradient(135deg, #a855f7, #ec4899); }
+  .sw.on::after { left: 18px; }
+  .tags-box-compact { display: flex; align-items: center; gap: 6px; }
+  .tags-wrap-compact { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; align-items: center; }
+  .tag-chip-compact { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #e8f0fe; color: #4338ca; cursor: pointer; user-select: none; border: 1.5px solid transparent; white-space: nowrap; }
+  .tag-chip-compact.active { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border-color: transparent; }
+  .manage-tags-icon-btn-small { flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px; background: #fff; color: #4f46e5; border: 1px solid #c9d8ee; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+
+  .stepper-row { display: flex; gap: 5px; margin-bottom: 5px; }
+  .stepper-row .glass-box { flex: 1; margin-bottom: 0; }
+  .stepper-box { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .stepper-label { font-size: 11px; font-weight: 700; color: #1e1b4b; }
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper-btn { width: 24px; height: 24px; border-radius: 6px; border: 1.5px solid #dadde1; background: #fff; color: #1e1b4b; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; user-select: none; -webkit-user-select: none; }
+  .stepper-value { min-width: 34px; text-align: center; font-size: 12px; font-weight: 700; color: #4f46e5; }
+
+  .switch-row { display: flex; gap: 5px; margin-bottom: 5px; }
+  .switch-row .card-switch { flex: 1; }
+  .card-switch { display: inline-flex; align-items: center; justify-content: center; padding: 8px 14px; border-radius: 10px; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none; background: #fff; color: #64748b; border: 1.5px solid #dadde1; transition: all 0.2s; white-space: nowrap; }
+  .card-switch.on { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(168,85,247,0.4); }
+  .card-switch.mixed { background: repeating-linear-gradient(45deg, rgba(168,85,247,.85) 0 6px, rgba(236,72,153,.85) 6px 12px); color: #fff; border-color: transparent; }
+
+  .settings-separator { height: 1px; background: rgba(139,92,246,.25); margin: 12px 0; }
+
+  .input-header { width: 100%; padding: 10px; font-size: 14px; border: 1.5px solid rgba(139,92,246,.3); border-radius: 10px; margin-bottom: 10px; font-family: inherit; background: rgba(255,255,255,.7); color: #1e1b4b; font-weight: 700; }
+  .edit-body {
+    width: 100%; min-height: 120px; padding: 10px; font-size: 14px;
+    border: 1.5px solid rgba(139,92,246,.3); border-radius: 10px;
+    margin-bottom: 10px; font-family: inherit; background: rgba(255,255,255,.7); color: #1e1b4b;
+    white-space: pre-wrap; word-break: break-word; outline: none; line-height: 1.6;
+    -webkit-user-select: text; user-select: text;
+  }
+  .edit-body:focus { border-color: #6366f1; }
+
+  .note-tags-select { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .add-tag-row-compact { display: flex; gap: 6px; }
+  .add-tag-input-compact { flex: 1; padding: 6px 9px; font-size: 12px; border: 1px solid #dadde1; border-radius: 7px; font-family: inherit; }
+  .add-tag-btn-compact { background: #6366f1; color: #fff; border: none; padding: 6px 12px; border-radius: 7px; font-size: 12px; cursor: pointer; font-weight: 600; }
+
+  .modal-bottom-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+  .modal-actions { display: flex; gap: 8px; }
+  .btn-save { background: #6366f1; color: #fff; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-cancel { background: #e4e6eb; color: #1e1b4b; border: none; padding: 9px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+  .manage-tag-row { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; margin-bottom: 5px; background: rgba(255,255,255,.55); }
+  .manage-tag-row .tag-name { flex: 1; font-size: 14px; font-weight: 600; }
+  .manage-tag-row .tag-name-input { flex: 1; padding: 5px 8px; font-size: 13px; border: 1px solid #dadde1; border-radius: 6px; font-family: inherit; }
+  .tag-icon-btn { background: transparent; border: none; font-size: 14px; cursor: pointer; padding: 3px 5px; }
+  .remove-tag-btn { background: rgba(252,165,165,.25); color: #b91c1c; border: 1px solid rgba(252,165,165,.4); width: 26px; height: 26px; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .add-tag-row { display: flex; gap: 8px; margin-top: 6px; }
+  .add-tag-input { flex: 1; padding: 9px 10px; font-size: 14px; border: 1px solid #dadde1; border-radius: 8px; font-family: inherit; }
+  .add-tag-btn { background: #6366f1; color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; font-weight: 600; }
+
+  .bin-item { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; margin-bottom: 5px; background: rgba(255,255,255,.55); }
+  .bin-item-info { flex: 1; min-width: 0; }
+  .bin-item-header { font-size: 13px; font-weight: 700; color: #1e1b4b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bin-item-date { font-size: 10px; color: #64748b; margin-top: 2px; }
+  .bin-item-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .bin-restore-btn { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .bin-delete-btn { background: rgba(252,165,165,.25); color: #b91c1c; border: 1px solid rgba(252,165,165,.4); padding: 5px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+  .bottom-area { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 10px 0; }
+  .bottom-area.fixed-bottom { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 820px; padding-bottom: 8px; z-index: 50; }
+  .chip-outline-soft { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; border: 1px solid #d5d8dc; background: rgba(255,255,255, 0.85); backdrop-filter: blur(4px); font-weight: 600; cursor: pointer; }
+  .chip-outline-soft .dot { width: 5px; height: 5px; border-radius: 50%; }
+  .chip-outline-soft.online { color: #137333; border-color: #b7e1c3; }
+  .chip-outline-soft.online .dot { background: #34a853; }
+  .chip-outline-soft.offline { color: #c5221f; border-color: #f3c5c2; }
+  .chip-outline-soft.offline .dot { background: #ea4335; }
+  .chip-outline-soft.syncing { color: #b06000; border-color: #f3dfb0; }
+  .chip-outline-soft.syncing .dot { background: #fbbc04; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .code-date { font-size: 9px; color: #64748b; font-weight: 500; background: rgba(255,255,255,.85); padding: 1px 6px; border-radius: 999px; }
+
+  .floating-btn { position: fixed; bottom: 55px; left: 50%; transform: translateX(-50%); width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border: none; font-size: 20px; cursor: pointer; box-shadow: 0 4px 14px rgba(168,85,247,0.5); z-index: 60; display: inline-flex; align-items: center; justify-content: center; }
+  .floating-btn.hidden { display: none; }
+  .filter-btn { position: fixed; bottom: 105px; right: 16px; z-index: 60; background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; border: none; padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 700; cursor: pointer; display: none; align-items: center; gap: 6px; }
+  .filter-btn.show { display: inline-flex; }
+
+  .undo-chip { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); width: 52px; height: 52px; background: #1e1b4b; color: #fff; border-radius: 50%; font-size: 22px; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,0.3); z-index: 80; display: none; align-items: center; justify-content: center; }
+  .undo-chip svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .undo-chip .undo-ic { position: relative; line-height: 1; }
+  @keyframes undoRing { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 138; } }
+  .undo-chip.show { display: inline-flex; }
+
+  .back-chip { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #1e1b4b; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; z-index: 80; display: none; }
+  .back-chip.show { display: block; }
+
+  .toast { position: fixed; bottom: 130px; left: 50%; transform: translateX(-50%); background: #1e1b4b; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12px; opacity: 0; transition: opacity 0.3s; z-index: 200; pointer-events: none; }
+  .toast.show { opacity: 1; }
+
+  /* ===== MINI EDITOR ===== */
+  .section-label { font-size: 12px; font-weight: 700; color: #4f46e5; margin: 8px 0 6px; }
+  #miniEditorList { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .mini-edit-box { background: rgba(255,255,255,.6); border: 1.5px solid rgba(139,92,246,.35); border-radius: 10px; padding: 10px; }
+  .mini-edit-head-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .mini-edit-head-row input { flex: 1; padding: 7px 9px; font-size: 13px; font-weight: 700; border: 1px solid #dadde1; border-radius: 7px; font-family: inherit; background: #fff; color: #1e1b4b; }
+  .mini-del-btn { flex-shrink: 0; width: 28px; height: 28px; border-radius: 7px; background: rgba(252,165,165,.3); color: #b91c1c; border: 1px solid rgba(252,165,165,.5); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .mini-edit-box textarea { width: 100%; min-height: 60px; padding: 8px 9px; font-size: 13px; border: 1px solid #dadde1; border-radius: 7px; font-family: inherit; resize: vertical; line-height: 1.5; background: #fff; color: #1e1b4b; }
+  .plus-btn { width: 100%; padding: 10px; border: 2px dashed rgba(139,92,246,.5); background: rgba(255,255,255,.4); color: #4f46e5; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 10px; }
+  .plus-btn:hover { background: rgba(255,255,255,.7); }
+
+  html[data-theme="dark"] { color-scheme: dark; }
+  [data-theme="dark"] body { background: linear-gradient(135deg, #0f0f23, #1a1030); color: #e5e7ff; }
+  [data-theme="dark"] .note-item { background: linear-gradient(135deg, rgba(139,92,246,.3), rgba(99,102,241,.16) 50%, rgba(30,27,75,.55)); border-color: rgba(167,139,250,.45); box-shadow: 0 6px 18px rgba(0,0,0,.45), inset 0 1px 2px rgba(255,255,255,.08); }
+  [data-theme="dark"] .note-item:nth-child(even) { background: linear-gradient(135deg, rgba(236,72,153,.26), rgba(244,114,182,.12) 50%, rgba(30,27,75,.55)); border-color: rgba(244,114,182,.4); }
+  [data-theme="dark"] .note-header, [data-theme="dark"] .body-line-text, [data-theme="dark"] .modal-title, [data-theme="dark"] .option-item, [data-theme="dark"] .stepper-label, [data-theme="dark"] .bin-item-header, [data-theme="dark"] .manage-tag-row .tag-name, [data-theme="dark"] .mini-head, [data-theme="dark"] .mini-body { color: #e5e7ff; }
+  [data-theme="dark"] .note-header-row { border-bottom-color: rgba(167,139,250,.3); }
+  [data-theme="dark"] .grip { color: #a78bfa; }
+  [data-theme="dark"] .copy-tag { color: #4ade80; background: rgba(74,222,128,.16); }
+  [data-theme="dark"] .body-line-text a, [data-theme="dark"] .mini-body a { color: #a5b4fc; }
+  [data-theme="dark"] .note-dates, [data-theme="dark"] .dates-list-item, [data-theme="dark"] .bin-item-date, [data-theme="dark"] .code-date { color: #94a3b8; }
+  [data-theme="dark"] .dates-list-item.latest { color: #a5b4fc; }
+  [data-theme="dark"] .note-tag-mini, [data-theme="dark"] .tag-chip-compact { background: rgba(99,102,241,.3); color: #c7d2fe; }
+  [data-theme="dark"] .tag-chip-compact.active { background: linear-gradient(135deg, #a855f7 0%, #ec4899 100%); color: #fff; }
+  [data-theme="dark"] .note-icon-btn { color: #a5b4fc; }
+  [data-theme="dark"] .note-icon-btn.bin { color: #f87171; }
+  [data-theme="dark"] .modal-inner { background: linear-gradient(135deg, rgba(139,92,246,.22), rgba(99,102,241,.1) 50%, rgba(255,255,255,.03)), linear-gradient(135deg, #1c1b3a, #2a1736); border-color: rgba(167,139,250,.45); }
+  [data-theme="dark"] .modal-header { background: rgba(99,102,241,.28); border-bottom-color: rgba(167,139,250,.3); }
+  [data-theme="dark"] .modal-close-icon, [data-theme="dark"] .modal-copy-icon { background: #2e2b52; color: #c7d2fe; }
+  [data-theme="dark"] .option-item, [data-theme="dark"] .sw-box, [data-theme="dark"] .glass-box { background: linear-gradient(135deg, rgba(139,92,246,.18), rgba(236,72,153,.1), rgba(255,255,255,.04)); border-color: rgba(167,139,250,.35); box-shadow: none; }
+  [data-theme="dark"] .sw:not(.on) { background: #4c4780; }
+  [data-theme="dark"] .manage-tags-icon-btn-small, [data-theme="dark"] .stepper-btn { background: #2e2b52; color: #e5e7ff; border-color: #4c4780; }
+  [data-theme="dark"] .stepper-value { color: #a5b4fc; }
+  [data-theme="dark"] .card-switch:not(.on):not(.mixed) { background: #2e2b52; color: #94a3b8; border-color: #4c4780; }
+  [data-theme="dark"] .input-header, [data-theme="dark"] .edit-body { background: rgba(255,255,255,.06); color: #e5e7ff; border-color: rgba(167,139,250,.4); }
+  [data-theme="dark"] .edit-body:focus { border-color: #a78bfa; }
+  [data-theme="dark"] .add-tag-input-compact, [data-theme="dark"] .add-tag-input, [data-theme="dark"] .manage-tag-row .tag-name-input { background: #2e2b52; color: #e5e7ff; border-color: #4c4780; }
+  [data-theme="dark"] .btn-cancel { background: #3b3866; color: #e5e7ff; }
+  [data-theme="dark"] .manage-tag-row, [data-theme="dark"] .bin-item { background: rgba(255,255,255,.06); }
+  [data-theme="dark"] .chip-outline-soft, [data-theme="dark"] .code-date { background: rgba(30,27,75,.85); }
+  [data-theme="dark"] .undo-chip { background: #3b3866; }
+  [data-theme="dark"] .mini-item { background: rgba(255,255,255,.06); border-color: rgba(167,139,250,.35); }
+  [data-theme="dark"] .mini-copy-btn { background: #2e2b52; color: #c7d2fe; }
+  [data-theme="dark"] .mini-edit-box { background: rgba(255,255,255,.06); border-color: rgba(167,139,250,.35); }
+  [data-theme="dark"] .mini-edit-head-row input, [data-theme="dark"] .mini-edit-box textarea { background: #2e2b52; color: #e5e7ff; border-color: #4c4780; }
+  [data-theme="dark"] .plus-btn { background: rgba(255,255,255,.04); color: #a5b4fc; border-color: rgba(167,139,250,.5); }
+</style>
+</head>
+<body>
+
+<div class="top-space"></div>
+<div id="notesList"></div>
+
+<div class="bottom-area" id="bottomArea">
+  <span class="chip-outline-soft online" id="statusChip"><span class="dot"></span> Online</span>
+  <span class="code-date" id="codeDate">(01-Dec-25) (0s)</span>
+</div>
+
+<button class="floating-btn" id="floatingBtn">⚙️</button>
+<button class="filter-btn" id="filterBtn">✕ <span id="filterTagName"></span></button>
+
+<div class="undo-chip" id="undoChip" title="Undo"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="3"/><circle id="undoRing" cx="26" cy="26" r="22" fill="none" stroke="#f9a8d4" stroke-width="3" stroke-linecap="round" stroke-dasharray="138" stroke-dashoffset="0" transform="rotate(-90 26 26)"/></svg><span class="undo-ic">↩</span></div>
+<div class="back-chip" id="backChip">Double press back to close</div>
+
+<!-- Setting modal -->
+<div class="modal-overlay" id="settingModal">
+  <div class="modal-sheet">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div class="modal-title">Settings</div>
+        <button class="modal-close-icon" data-close="settingModal">×</button>
+      </div>
+      <div class="glass-box tags-box-compact">
+        <div class="tags-wrap-compact" id="tagsWrap"></div>
+        <button class="manage-tags-icon-btn-small" id="manageTagsBtn" title="Manage Tags">⚙️</button>
+      </div>
+      <div class="option-item" id="newNoteBtn">➕ New Note</div>
+      <div class="option-item" id="binBtn">🗑️ Bin</div>
+      <div class="option-item" id="exportJsonBtn">⬇️ Export JSON</div>
+
+      <div class="settings-separator"></div>
+
+      <div class="switch-row">
+        <div class="card-switch on" id="datesSwitch">Dates</div>
+        <div class="card-switch on" id="floatingSwitch">Floating Button</div>
+      </div>
+      <div class="switch-row">
+        <div class="card-switch" id="darkSwitch">Dark Theme</div>
+      </div>
+      <div class="stepper-row">
+        <div class="glass-box stepper-box">
+          <div class="stepper-label">Header</div>
+          <div class="stepper">
+            <button class="stepper-btn" id="headerMinus">−</button>
+            <div class="stepper-value" id="headerValue">36px</div>
+            <button class="stepper-btn" id="headerPlus">+</button>
+          </div>
+        </div>
+        <div class="glass-box stepper-box">
+          <div class="stepper-label">Lines</div>
+          <div class="stepper">
+            <button class="stepper-btn" id="linesMinus">−</button>
+            <div class="stepper-value" id="linesValue">10</div>
+            <button class="stepper-btn" id="linesPlus">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- New / Edit note modal -->
+<div class="modal-overlay" id="noteModal">
+  <div class="modal-sheet">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div class="modal-title" id="noteModalTitle">New Note</div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <button class="modal-copy-icon" id="modalCopyBtn" title="Copy body">📋</button>
+          <button class="modal-close-icon" data-close="noteModal">×</button>
+        </div>
+      </div>
+      <input type="text" class="input-header" id="noteHeaderInput" placeholder="Header text…">
+      <div class="edit-body" id="noteBodyInput" contenteditable="true"></div>
+
+      <div class="glass-box tags-box-compact">
+        <div class="tags-wrap-compact" id="noteTagsSelect"></div>
+        <button class="manage-tags-icon-btn-small" id="manageTagsFromNoteBtn" title="Manage Tags">⚙️</button>
+      </div>
+      <div class="add-tag-row-compact">
+        <input type="text" class="add-tag-input-compact" id="noteNewTagInput" placeholder="Naya tag…">
+        <button class="add-tag-btn-compact" id="addTagFromNoteBtn">Add</button>
+      </div>
+
+      <div class="section-label">Mini Notes</div>
+      <div id="miniEditorList"></div>
+      <button class="plus-btn" id="addMiniBtn">＋ Add Mini Note</button>
+
+      <div class="modal-bottom-row">
+        <div class="left-controls">
+          <div class="card-switch" id="copyCmdBtn">Add Copy Command</div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-cancel" data-close="noteModal">Cancel</button>
+          <button class="btn-save" id="saveNoteBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Long press modal -->
+<div class="modal-overlay" id="longPressModal">
+  <div class="modal-sheet">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div class="modal-title">Note Options</div>
+        <button class="modal-close-icon" data-close="longPressModal">×</button>
+      </div>
+      <div class="split-row">
+        <div class="option-item" id="lpEditBtn">✏️ Edit</div>
+        <div class="sw-box" id="lpEditSwBox"><div class="sw" id="lpEditSw"></div></div>
+      </div>
+      <div class="split-row">
+        <div class="option-item" id="lpBinBtn">🗑️ Bin</div>
+        <div class="sw-box" id="lpBinSwBox"><div class="sw" id="lpBinSw"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Tags modal -->
+<div class="modal-overlay" id="manageTagsModal">
+  <div class="modal-sheet">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div class="modal-title">Manage Tags</div>
+        <button class="modal-close-icon" data-close="manageTagsModal">×</button>
+      </div>
+      <div id="manageTagsList"></div>
+      <div class="add-tag-row">
+        <input type="text" class="add-tag-input" id="newTagInput" placeholder="Naya tag…">
+        <button class="add-tag-btn" id="addNewTagBtn">Add</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bin modal -->
+<div class="modal-overlay" id="binModal">
+  <div class="modal-sheet">
+    <div class="modal-inner">
+      <div class="modal-header">
+        <div class="modal-title">Bin</div>
+        <button class="modal-close-icon" data-close="binModal">×</button>
+      </div>
+      <div id="binList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script type="module">
+/* ============================================================
+   CREDENTIALS
+   ============================================================ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAFiJNThb3TJsqiPLIcqk20XU9ag59wdOs",
+  authDomain: "mywebapps-e3b63.firebaseapp.com",
+  projectId: "mywebapps-e3b63",
+  storageBucket: "mywebapps-e3b63.firebasestorage.app",
+  messagingSenderId: "46681415809",
+  appId: "1:46681415809:web:c4528b9da97abc310a2d80"
+};
+const FIRESTORE_COLLECTION_NAME = "Mini Notes";
+const GLOBAL_DOC_ID = "global";
+const FIXED_EMAIL    = "mininotes.auto@mywebapps-e3b63.firebaseapp.com";
+const FIXED_PASSWORD = "MiniNotes#Auto2024!Xy7";
+const IDB_NAME = "MiniNotesDB";
+const IDB_STORE = "notes";
+const IDB_BIN_STORE = "bin";
+const IDB_SETTINGS_STORE = "settings";
+const IDB_TAGS_STORE = "tags";
+
+/* ============================================================
+   IMPORTS
+   ============================================================ */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, setPersistence, browserLocalPersistence, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, enableNetwork } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const globalDocRef = doc(db, FIRESTORE_COLLECTION_NAME, GLOBAL_DOC_ID);
+
+/* ============================================================
+   SERVICE WORKER
+   ============================================================ */
+const SW_CODE = `
+const CACHE_NAME = 'mini-notes-v1';
+const CACHE_TIME_KEY = '/__cache_time__';
+const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.open(CACHE_NAME).then(async (cache) => {
+    const cached = await cache.match(e.request);
+    const timeRes = await cache.match(new Request(self.location.origin + CACHE_TIME_KEY));
+    let time = 0;
+    if (timeRes) { try { time = parseInt(await timeRes.text()); } catch(x) {} }
+    const age = Date.now() - time;
+    if (cached && age < SEVEN_DAYS) {
+      fetch(e.request).then((res) => { if (res && res.ok) { cache.put(e.request, res.clone()); cache.put(new Request(self.location.origin + CACHE_TIME_KEY), new Response(String(Date.now()))); } }).catch(()=>{});
+      return cached;
+    }
+    try {
+      const res = await fetch(e.request);
+      if (res && res.ok) { cache.put(e.request, res.clone()); cache.put(new Request(self.location.origin + CACHE_TIME_KEY), new Response(String(Date.now()))); }
+      return res;
+    } catch (err) {
+      if (cached) return cached;
+      return new Response('Offline', { status: 503 });
+    }
+  }));
+});
+`;
+try {
+  const swBlob = new Blob([SW_CODE], { type: "application/javascript" });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+} catch(e) {}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let notes = [];
+let binNotes = [];
+let tags = [];
+let settings = { showDates: true, showFloating: true, headerHeight: 36, maxLines: 10, darkTheme: false };
+let editingNoteId = null;
+let selectedNoteTags = new Set();
+let editingCopyRanges = [];
+let editorMinis = [];
+let activeFilterTag = null;
+let longPressTimer = null;
+let syncing = false;
+let idb = null;
+let codeBuildTs = Date.now();
+let expandedNotes = new Set();
+let expandedMinis = new Set();
+let firebaseConnected = false;
+let pendingDelete = null;
+let undoTimer = null;
+
+/* ============================================================
+   DOM
+   ============================================================ */
+const notesList = document.getElementById("notesList");
+const statusChip = document.getElementById("statusChip");
+const codeDate = document.getElementById("codeDate");
+const tagsWrap = document.getElementById("tagsWrap");
+const noteTagsSelect = document.getElementById("noteTagsSelect");
+const manageTagsList = document.getElementById("manageTagsList");
+const binList = document.getElementById("binList");
+const newTagInput = document.getElementById("newTagInput");
+const noteModalTitle = document.getElementById("noteModalTitle");
+const noteHeaderInput = document.getElementById("noteHeaderInput");
+const noteBodyInput = document.getElementById("noteBodyInput");
+const filterBtn = document.getElementById("filterBtn");
+const filterTagName = document.getElementById("filterTagName");
+const bottomArea = document.getElementById("bottomArea");
+const floatingBtn = document.getElementById("floatingBtn");
+const headerValue = document.getElementById("headerValue");
+const linesValue = document.getElementById("linesValue");
+const copyCmdBtn = document.getElementById("copyCmdBtn");
+const undoChip = document.getElementById("undoChip");
+const miniEditorList = document.getElementById("miniEditorList");
+
+/* ============================================================
+   NETWORK / FIREBASE STATUS
+   ============================================================ */
+function updateNetworkStatus() {
+  if (!navigator.onLine) { statusChip.className = "chip-outline-soft offline"; statusChip.innerHTML = '<span class="dot"></span> Offline'; firebaseConnected = false; return; }
+  if (syncing) { statusChip.className = "chip-outline-soft syncing"; statusChip.innerHTML = '<span class="dot"></span> Syncing…'; return; }
+  if (firebaseConnected) { statusChip.className = "chip-outline-soft online"; statusChip.innerHTML = '<span class="dot"></span> Online'; }
+  else { statusChip.className = "chip-outline-soft offline"; statusChip.innerHTML = '<span class="dot"></span> Offline'; }
+}
+function setSyncing(v) { syncing = v; updateNetworkStatus(); }
+function startConnectionMonitor() {
+  onSnapshot(globalDocRef, { includeMetadataChanges: true }, (snap) => { firebaseConnected = !snap.metadata.fromCache; updateNetworkStatus(); }, () => { firebaseConnected = false; updateNetworkStatus(); });
+}
+window.addEventListener("online", async () => { try { await enableNetwork(db); } catch(e) {} updateNetworkStatus(); trySyncPending(); });
+window.addEventListener("offline", () => updateNetworkStatus());
+
+/* ============================================================
+   IDB
+   ============================================================ */
+function openIDB() {
+  return new Promise((resolve, reject) => {
+    if (idb) return resolve(idb);
+    const req = indexedDB.open(IDB_NAME, 4);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(IDB_STORE)) d.createObjectStore(IDB_STORE, { keyPath: "id" });
+      if (!d.objectStoreNames.contains(IDB_BIN_STORE)) d.createObjectStore(IDB_BIN_STORE, { keyPath: "id" });
+      if (!d.objectStoreNames.contains(IDB_SETTINGS_STORE)) d.createObjectStore(IDB_SETTINGS_STORE, { keyPath: "key" });
+      if (!d.objectStoreNames.contains(IDB_TAGS_STORE)) d.createObjectStore(IDB_TAGS_STORE, { keyPath: "name" });
+    };
+    req.onsuccess = (e) => { idb = e.target.result; resolve(idb); };
+    req.onerror = (e) => reject(e.target.error);
+  });
+}
+async function idbPut(store, obj) {
+  const d = await openIDB();
+  return new Promise((res, rej) => { const tx = d.transaction(store, "readwrite"); tx.objectStore(store).put(obj); tx.oncomplete = () => res(); tx.onerror = (e) => rej(e.target.error); });
+}
+async function idbGetAll(store) {
+  const d = await openIDB();
+  return new Promise((res, rej) => { const tx = d.transaction(store, "readonly"); const r = tx.objectStore(store).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = (e) => rej(e.target.error); });
+}
+async function idbDelete(store, key) {
+  const d = await openIDB();
+  return new Promise((res, rej) => { const tx = d.transaction(store, "readwrite"); tx.objectStore(store).delete(key); tx.oncomplete = () => res(); tx.onerror = (e) => rej(e.target.error); });
+}
+
+/* ============================================================
+   BUILD DATE
+   ============================================================ */
+async function detectBuildDate() {
+  try {
+    const res = await fetch(window.location.href, { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("last-modified");
+    if (lm) { const t = new Date(lm).getTime(); if (!isNaN(t)) { codeBuildTs = t; return; } }
+  } catch (e) {}
+  codeBuildTs = Date.now();
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+setPersistence(auth, browserLocalPersistence).then(() => {
+  onAuthStateChanged(auth, async (user) => {
+    if (user) { await loadAll(); startConnectionMonitor(); trySyncPending(); }
+    else {
+      if (!navigator.onLine) { await loadAll(); return; }
+      try { await signInWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD); }
+      catch (e) {
+        if (e.code === "auth/user-not-found" || e.code === "auth/invalid-credential") {
+          try { await createUserWithEmailAndPassword(auth, FIXED_EMAIL, FIXED_PASSWORD); } catch (e2) { await loadAll(); }
+        } else { await loadAll(); }
+      }
+    }
+  });
+});
+
+/* ============================================================
+   LOAD ALL
+   ============================================================ */
+async function loadAll() {
+  notes = await idbGetAll(IDB_STORE);
+  binNotes = await idbGetAll(IDB_BIN_STORE);
+  tags = (await idbGetAll(IDB_TAGS_STORE)).map(t => t.name);
+  const s = await idbGetAll(IDB_SETTINGS_STORE);
+  const ds = s.find(x => x.key === "showDates"); if (ds) settings.showDates = ds.value;
+  const fs = s.find(x => x.key === "showFloating"); if (fs) settings.showFloating = fs.value;
+  const hh = s.find(x => x.key === "headerHeight"); if (hh) settings.headerHeight = hh.value;
+  const ml = s.find(x => x.key === "maxLines"); if (ml) settings.maxLines = ml.value;
+  const dt = s.find(x => x.key === "darkTheme"); if (dt) settings.darkTheme = dt.value;
+  const en = s.find(x => x.key === "expandedNotes"); if (en && Array.isArray(en.value)) expandedNotes = new Set(en.value);
+  const em = s.find(x => x.key === "expandedMinis"); if (em && Array.isArray(em.value)) expandedMinis = new Set(em.value);
+  const order = s.find(x => x.key === "noteOrder");
+  if (order && Array.isArray(order.value)) {
+    const orderMap = new Map(order.value.map((id, i) => [id, i]));
+    notes.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
+  }
+  applySettings(); render(); updateScrollState();
+
+  if (navigator.onLine && auth.currentUser) {
+    try {
+      const snap = await getDoc(globalDocRef);
+      if (snap.exists()) {
+        const data = snap.data();
+        if (Array.isArray(data.notes)) {
+          for (const cn of data.notes) {
+            const local = notes.find(n => n.id === cn.id);
+            if (!local || (cn.updatedAt || 0) > (local.updatedAt || 0)) await idbPut(IDB_STORE, { ...cn, synced: true });
+          }
+          notes = await idbGetAll(IDB_STORE);
+        }
+        if (Array.isArray(data.bin)) { for (const cb of data.bin) await idbPut(IDB_BIN_STORE, cb); binNotes = await idbGetAll(IDB_BIN_STORE); }
+        if (Array.isArray(data.tags)) { for (const t of data.tags) await idbPut(IDB_TAGS_STORE, { name: t }); tags = data.tags; }
+        if (data.settings) {
+          if (typeof data.settings.showDates === "boolean") { settings.showDates = data.settings.showDates; await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates }); }
+          if (typeof data.settings.showFloating === "boolean") { settings.showFloating = data.settings.showFloating; await idbPut(IDB_SETTINGS_STORE, { key: "showFloating", value: settings.showFloating }); }
+          if (typeof data.settings.headerHeight === "number") { settings.headerHeight = data.settings.headerHeight; await idbPut(IDB_SETTINGS_STORE, { key: "headerHeight", value: settings.headerHeight }); }
+          if (typeof data.settings.maxLines === "number") { settings.maxLines = data.settings.maxLines; await idbPut(IDB_SETTINGS_STORE, { key: "maxLines", value: settings.maxLines }); }
+          if (typeof data.settings.darkTheme === "boolean") { settings.darkTheme = data.settings.darkTheme; await idbPut(IDB_SETTINGS_STORE, { key: "darkTheme", value: settings.darkTheme }); }
+        }
+        if (Array.isArray(data.expandedNotes)) { expandedNotes = new Set(data.expandedNotes); await idbPut(IDB_SETTINGS_STORE, { key: "expandedNotes", value: Array.from(expandedNotes) }); }
+        if (Array.isArray(data.expandedMinis)) { expandedMinis = new Set(data.expandedMinis); await idbPut(IDB_SETTINGS_STORE, { key: "expandedMinis", value: Array.from(expandedMinis) }); }
+        if (Array.isArray(data.noteOrder)) {
+          const orderMap = new Map(data.noteOrder.map((id, i) => [id, i]));
+          notes.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
+          await idbPut(IDB_SETTINGS_STORE, { key: "noteOrder", value: data.noteOrder });
+        }
+      }
+      applySettings(); render(); updateScrollState();
+    } catch (e) {}
+  }
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function applySettings() {
+  document.getElementById("datesSwitch").classList.toggle("on", settings.showDates);
+  document.getElementById("floatingSwitch").classList.toggle("on", settings.showFloating);
+  document.getElementById("darkSwitch").classList.toggle("on", settings.darkTheme);
+  document.documentElement.setAttribute("data-theme", settings.darkTheme ? "dark" : "light");
+  try { localStorage.setItem("mn_dark", settings.darkTheme ? "1" : "0"); } catch (e) {}
+  floatingBtn.classList.toggle("hidden", !settings.showFloating);
+  document.documentElement.style.setProperty("--header-height", settings.headerHeight + "px");
+  document.documentElement.style.setProperty("--max-lines", settings.maxLines);
+  headerValue.textContent = settings.headerHeight + "px";
+  linesValue.textContent = settings.maxLines;
+  document.querySelectorAll(".note-dates").forEach(el => el.classList.toggle("hidden-dates", !settings.showDates));
+  document.querySelectorAll(".note-meta-row").forEach(r => { r.style.display = (settings.showDates || r.querySelector(".note-tag-mini") || r.querySelector(".note-icon-btn")) ? "" : "none"; });
+  updateScrollState();
+}
+async function toggleDatesSetting() { settings.showDates = !settings.showDates; applySettings(); await idbPut(IDB_SETTINGS_STORE, { key: "showDates", value: settings.showDates }); await pushSettingsCloud(); }
+async function toggleFloatingSetting() { settings.showFloating = !settings.showFloating; applySettings(); await idbPut(IDB_SETTINGS_STORE, { key: "showFloating", value: settings.showFloating }); await pushSettingsCloud(); }
+async function toggleDarkSetting() { settings.darkTheme = !settings.darkTheme; applySettings(); await idbPut(IDB_SETTINGS_STORE, { key: "darkTheme", value: settings.darkTheme }); await pushSettingsCloud(); }
+async function changeHeaderHeight(delta) {
+  let h = Math.max(10, Math.min(80, settings.headerHeight + delta));
+  if (h === settings.headerHeight) return;
+  settings.headerHeight = h; applySettings();
+  await idbPut(IDB_SETTINGS_STORE, { key: "headerHeight", value: h });
+  await pushSettingsCloud();
+}
+async function changeMaxLines(delta) {
+  let v = Math.max(1, Math.min(20, settings.maxLines + delta));
+  if (v === settings.maxLines) return;
+  settings.maxLines = v; applySettings();
+  await idbPut(IDB_SETTINGS_STORE, { key: "maxLines", value: v });
+  await pushSettingsCloud();
+}
+async function pushSettingsCloud() {
+  if (!navigator.onLine || !auth.currentUser) return;
+  try { await setDoc(globalDocRef, { settings: { showDates: settings.showDates, showFloating: settings.showFloating, headerHeight: settings.headerHeight, maxLines: settings.maxLines, darkTheme: settings.darkTheme }, updatedAt: Date.now() }, { merge: true }); } catch (e) {}
+}
+
+function updateScrollState() {
+  requestAnimationFrame(() => {
+    const fits = document.body.scrollHeight <= window.innerHeight + 2;
+    document.body.classList.toggle("no-scroll", fits);
+    bottomArea.classList.toggle("fixed-bottom", fits);
+  });
+}
+window.addEventListener("resize", updateScrollState);
+
+async function saveExpandState() {
+  await idbPut(IDB_SETTINGS_STORE, { key: "expandedNotes", value: Array.from(expandedNotes) });
+  await idbPut(IDB_SETTINGS_STORE, { key: "expandedMinis", value: Array.from(expandedMinis) });
+  if (navigator.onLine && auth.currentUser) {
+    try { await setDoc(globalDocRef, { expandedNotes: Array.from(expandedNotes), expandedMinis: Array.from(expandedMinis), updatedAt: Date.now() }, { merge: true }); } catch (e) {}
+  }
+}
+
+/* ============================================================
+   TAGS
+   ============================================================ */
+function renderTagsInSetting() {
+  if (tags.length === 0) { tagsWrap.innerHTML = `<span style="font-size:11px;color:#8a8f94;">Koi tag nahi</span>`; return; }
+  tagsWrap.innerHTML = tags.map(t => `<span class="tag-chip-compact ${activeFilterTag===t?'active':''}" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</span>`).join("");
+  tagsWrap.querySelectorAll("[data-tag]").forEach(el => el.addEventListener("click", () => filterByTag(el.getAttribute("data-tag"))));
+}
+function renderNoteTagsSelect() {
+  if (tags.length === 0) { noteTagsSelect.innerHTML = `<span style="font-size:11px;color:#8a8f94;">Koi tag nahi</span>`; return; }
+  noteTagsSelect.innerHTML = tags.map(t => `<span class="tag-chip-compact ${selectedNoteTags.has(t)?'active':''}" data-ntag="${escapeHtml(t)}">${escapeHtml(t)}</span>`).join("");
+  noteTagsSelect.querySelectorAll("[data-ntag]").forEach(el => el.addEventListener("click", () => toggleNoteTag(el.getAttribute("data-ntag"))));
+}
+function toggleNoteTag(t) { if (selectedNoteTags.has(t)) selectedNoteTags.delete(t); else selectedNoteTags.add(t); renderNoteTagsSelect(); }
+function filterByTag(t) { activeFilterTag = (activeFilterTag === t) ? null : t; renderTagsInSetting(); updateFilterBtn(); render(); updateScrollState(); closeModal("settingModal"); }
+function clearTagFilter() { activeFilterTag = null; updateFilterBtn(); render(); updateScrollState(); }
+function updateFilterBtn() { if (activeFilterTag) { filterTagName.textContent = activeFilterTag; filterBtn.classList.add("show"); } else filterBtn.classList.remove("show"); }
+function openManageTags() { closeModal("settingModal"); closeModal("noteModal"); renderManageTags(); openModal("manageTagsModal"); }
+function renderManageTags() {
+  if (tags.length === 0) { manageTagsList.innerHTML = `<div style="font-size:13px;color:#8a8f94;padding:8px 0;">Abhi koi tag nahi.</div>`; return; }
+  manageTagsList.innerHTML = tags.map(t => `<div class="manage-tag-row"><span class="tag-name" data-name="${escapeHtml(t)}">${escapeHtml(t)}</span><button class="tag-icon-btn" data-rename="${escapeHtml(t)}" title="Rename">✏️</button><button class="remove-tag-btn" data-deltag="${escapeHtml(t)}">×</button></div>`).join("");
+  manageTagsList.querySelectorAll("[data-deltag]").forEach(el => el.addEventListener("click", () => deleteTag(el.getAttribute("data-deltag"))));
+  manageTagsList.querySelectorAll("[data-rename]").forEach(el => el.addEventListener("click", () => startRenameTag(el.getAttribute("data-rename"))));
+}
+function startRenameTag(oldName) {
+  const row = manageTagsList.querySelector(`[data-name="${oldName}"]`)?.closest(".manage-tag-row");
+  if (!row) return;
+  const nameEl = row.querySelector(".tag-name");
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "tag-name-input";
+  input.value = oldName;
+  nameEl.replaceWith(input);
+  input.focus();
+  const finish = async (save) => {
+    if (save) {
+      const newName = input.value.trim();
+      if (newName && newName !== oldName) await renameTag(oldName, newName);
+    }
+    renderManageTags();
+  };
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
+  input.addEventListener("blur", () => finish(true));
+}
+async function renameTag(oldName, newName) {
+  if (tags.includes(newName)) return;
+  const idx = tags.indexOf(oldName);
+  if (idx < 0) return;
+  tags[idx] = newName;
+  await idbDelete(IDB_TAGS_STORE, oldName);
+  await idbPut(IDB_TAGS_STORE, { name: newName });
+  for (const n of notes) {
+    if (Array.isArray(n.tags) && n.tags.includes(oldName)) {
+      n.tags = n.tags.map(x => x === oldName ? newName : x);
+      n.updatedAt = Date.now();
+      n.synced = false;
+      await idbPut(IDB_STORE, n);
+    }
+  }
+  if (activeFilterTag === oldName) activeFilterTag = newName;
+  renderTagsInSetting(); render(); updateScrollState();
+  await syncTagsToCloud();
+  trySyncPending();
+}
+async function addNewTag() { const val = newTagInput.value.trim(); if (!val || tags.includes(val)) return; tags.push(val); await idbPut(IDB_TAGS_STORE, { name: val }); newTagInput.value = ""; renderManageTags(); renderTagsInSetting(); await syncTagsToCloud(); }
+async function addTagFromNoteModal() {
+  const inp = document.getElementById("noteNewTagInput");
+  const val = inp.value.trim();
+  if (!val) return;
+  if (!tags.includes(val)) { tags.push(val); await idbPut(IDB_TAGS_STORE, { name: val }); await syncTagsToCloud(); }
+  selectedNoteTags.add(val); inp.value = ""; renderNoteTagsSelect();
+}
+async function deleteTag(t) {
+  tags = tags.filter(x => x !== t);
+  await idbDelete(IDB_TAGS_STORE, t);
+  for (const n of notes) { if (Array.isArray(n.tags) && n.tags.includes(t)) { n.tags = n.tags.filter(x => x !== t); n.updatedAt = Date.now(); n.synced = false; await idbPut(IDB_STORE, n); } }
+  if (activeFilterTag === t) clearTagFilter();
+  renderManageTags(); renderTagsInSetting(); render(); updateScrollState(); await syncTagsToCloud(); trySyncPending();
+}
+async function syncTagsToCloud() { if (!navigator.onLine || !auth.currentUser) return; try { await setDoc(globalDocRef, { tags, updatedAt: Date.now() }, { merge: true }); } catch (e) {} }
+
+/* ============================================================
+   BIN
+   ============================================================ */
+function showUndo(noteId) {
+  pendingDelete = noteId;
+  undoChip.classList.add("show");
+  const ring = document.getElementById("undoRing");
+  ring.style.animation = "none";
+  void ring.getBoundingClientRect();
+  ring.style.animation = "undoRing 5s linear forwards";
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { undoChip.classList.remove("show"); pendingDelete = null; }, 5000);
+}
+async function undoDelete() {
+  if (!pendingDelete) return;
+  clearTimeout(undoTimer);
+  undoChip.classList.remove("show");
+  await restoreFromBin(pendingDelete);
+  pendingDelete = null;
+}
+async function moveNoteToBin(noteId) {
+  const idx = notes.findIndex(n => n.id === noteId);
+  if (idx < 0) return;
+  const [note] = notes.splice(idx, 1);
+  note.deletedAt = Date.now();
+  binNotes.push(note);
+  await idbPut(IDB_BIN_STORE, note);
+  await idbDelete(IDB_STORE, noteId);
+  expandedNotes.delete(noteId);
+  await saveExpandState();
+  render(); updateScrollState();
+  await pushBinCloud();
+  if (navigator.onLine && auth.currentUser) { try { await pushNoteDeleteToFirestore(noteId); } catch (e) {} }
+  showUndo(noteId);
+}
+async function restoreFromBin(noteId) {
+  const idx = binNotes.findIndex(n => n.id === noteId);
+  if (idx < 0) return;
+  const [note] = binNotes.splice(idx, 1);
+  delete note.deletedAt;
+  note.synced = false;
+  notes.unshift(note);
+  await idbPut(IDB_STORE, note);
+  await idbDelete(IDB_BIN_STORE, noteId);
+  render(); renderBin(); updateScrollState();
+  await pushBinCloud();
+  trySyncPending();
+}
+async function permanentDelete(noteId) {
+  binNotes = binNotes.filter(n => n.id !== noteId);
+  await idbDelete(IDB_BIN_STORE, noteId);
+  renderBin();
+  await pushBinCloud();
+}
+async function pushBinCloud() { if (!navigator.onLine || !auth.currentUser) return; try { await setDoc(globalDocRef, { bin: binNotes, updatedAt: Date.now() }, { merge: true }); } catch (e) {} }
+async function pushNoteDeleteToFirestore(noteId) {
+  const snap = await getDoc(globalDocRef);
+  if (!snap.exists()) return;
+  const data = snap.data();
+  if (Array.isArray(data.notes)) { const filtered = data.notes.filter(n => n.id !== noteId); await setDoc(globalDocRef, { notes: filtered, updatedAt: Date.now() }, { merge: true }); }
+}
+function renderBin() {
+  if (binNotes.length === 0) { binList.innerHTML = `<div style="font-size:13px;color:#8a8f94;padding:8px 0;">Bin khali hai.</div>`; return; }
+  binList.innerHTML = binNotes.map(n => `<div class="bin-item"><div class="bin-item-info"><div class="bin-item-header">${escapeHtml(n.header || '(no header)')}</div><div class="bin-item-date">${formatDate(n.deletedAt)} (${relativeTime(n.deletedAt)})</div></div><div class="bin-item-actions"><button class="bin-restore-btn" data-restore="${n.id}">Restore</button><button class="bin-delete-btn" data-pdel="${n.id}">Delete</button></div></div>`).join("");
+  binList.querySelectorAll("[data-restore]").forEach(el => el.addEventListener("click", () => restoreFromBin(el.getAttribute("data-restore"))));
+  binList.querySelectorAll("[data-pdel]").forEach(el => el.addEventListener("click", () => permanentDelete(el.getAttribute("data-pdel"))));
+}
+
+/* ============================================================
+   EXPORT JSON
+   ============================================================ */
+function exportJSON() {
+  const data = { notes, tags, settings: { showDates: settings.showDates, showFloating: settings.showFloating, headerHeight: settings.headerHeight, maxLines: settings.maxLines, darkTheme: settings.darkTheme } };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const d = new Date();
+  a.download = `mini-notes-backup-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   LINKIFY (dynamic website + email)
+   ============================================================ */
+const TLD_RE = /\.(com|net|org|pk|info|biz|io|co|ai|app|dev|xyz|online|site|store|tech|me|tv|uk|us|ca|de|fr|au|in|jp|cn|ru|br|za|ae|sa|tr|id|my|sg|ph|bd|np|lk|ir|af|eg|ma|ng|ke|gh|edu|gov|mil|int|museum|travel|club|shop|live|news|blog|page|link|click|zone|space|website|fun|life|world|today|digital|agency|media|studio|design|art|photography|gallery|email|group|solutions|services|support|systems|network|company|enterprise|center|academy|institute|school|university|foundation|community|social|team|plus|pro|top|win|vip|icu|cam|rest|bar|cafe|pizza|coffee|food|recipes|kitchen|farm|garden|flowers|city|town|house|home|estate|properties|rentals|apartments|villas|construction|builders|cleaning|repair|care|clinic|dental|health|hospital|pharmacy|fitness|gym|yoga|coach|training|courses|education|learn|study|college|degree|mba|phd|science|engineering|technology|computer|software|code|coding|security|cloud|hosting|domain|web|marketing|advertising|seo|sale|deals|discount|cheap|free|best|review|reviews|shop|store|buy|sell|trade|market|business|finance|money|cash|credit|loan|bank|insurance|invest|trading|forex|crypto|bitcoin|token|nft|meta|virtual|game|games|gaming|play|casino|bet|poker|lottery|prize|award|festival|event|ticket|show|movie|film|cinema|music|radio|video|stream|sport|football|soccer|basketball|tennis|golf|cricket|hockey|racing|travel|tour|trip|flight|hotel|booking|resort|holiday|vacation|cruise|car|auto|bike|motor|truck|taxi|rental|parts|wash|delivery|shipping|courier|logistics|transport|movers|packing|storage|warehouse|industrial|supply|supplies|tools|equipment|machinery|metal|steel|wood|plastic|chemical|energy|solar|power|gas|oil|water|air|environment|green|eco|recycle|waste|laundry|clean|rent|lease|property|real|land|plot|villa|flat|condo|building|architect|interior|decor|furniture|bath|pool|roof|floor|wall|paint|door|window|glass|flooring|tiles|marble|granite|carpet|curtain|blind|light|lighting|lamp|fan|ac|heater|cooler|fridge|oven|stove|dish|machine|audio|speaker|headphone|phone|mobile|tablet|laptop|pc|monitor|keyboard|mouse|printer|scanner|camera|drone|watch|clock|jewelry|gold|silver|diamond|ring|necklace|bracelet|earring|bag|wallet|shoe|shirt|pant|dress|cap|hat|sunglass|perfume|cosmetic|makeup|beauty|spa|salon|hair|skin|baby|kid|toy|pet|dog|cat|animal|bird|fish|plant|flower|tree|seed|agri|agro|restaurant|pub|burger|biryani|rice|bread|cake|chocolate|candy|ice|cream|juice|tea|wine|beer|whisky|vodka|rum|gin|brandy|champagne)/i;
+
+function linkify(text) {
+  if (!text) return "";
+  let out = "";
+  let last = 0;
+  const combined = /\b((?:https?:\/\/|www\.)[^\s<>"']+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}|[a-zA-Z0-9][a-zA-Z0-9-]*(?:\.[a-zA-Z0-9][a-zA-Z0-9-]*)+\.[a-zA-Z]{2,}[^\s<>"']*)/g;
+  let m;
+  while ((m = combined.exec(text)) !== null) {
+    const token = m[0];
+    if (m.index > last) out += escapeHtml(text.slice(last, m.index));
+    if (token.includes("@") && !/^https?:\/\//i.test(token) && !/^www\./i.test(token)) {
+      out += `<a href="mailto:${escapeHtml(token)}">${escapeHtml(token)}</a>`;
+    } else {
+      let href = token;
+      if (/^https?:\/\//i.test(href)) { /* keep */ }
+      else if (/^www\./i.test(href)) href = "https://" + href;
+      else {
+        const tldMatch = token.match(/\.([a-zA-Z]{2,})(?:[\/:?#]|$)/);
+        if (!tldMatch || !TLD_RE.test("." + tldMatch[1].toLowerCase())) { out += escapeHtml(token); last = m.index + token.length; continue; }
+        href = "https://" + href;
+      }
+      out += `<a href="${escapeHtml(href)}" target="_blank" rel="noopener">${escapeHtml(token)}</a>`;
+    }
+    last = m.index + token.length;
+  }
+  if (last < text.length) out += escapeHtml(text.slice(last));
+  return out;
+}
+
+/* ============================================================
+   COPY RANGES
+   ============================================================ */
+function renderBodyInto(el, plainText, ranges) {
+  const sorted = [...(ranges || [])].sort((a,b) => a.start - b.start);
+  let html = "", cursor = 0;
+  for (const r of sorted) {
+    if (r.start < cursor || r.end > plainText.length) continue;
+    if (r.start > cursor) html += linkify(plainText.slice(cursor, r.start));
+    html += `<span class="copy-tag" data-start="${r.start}" data-end="${r.end}">${linkify(plainText.slice(r.start, r.end))}</span>`;
+    cursor = r.end;
+  }
+  if (cursor < plainText.length) html += linkify(plainText.slice(cursor));
+  el.innerHTML = html;
+}
+function getSelectionOffsets(el) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (!el.contains(range.commonAncestorContainer)) return null;
+  function offsetOf(node, offset) {
+    let total = 0;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
+    let n;
+    while ((n = walker.nextNode())) { if (n === node) return total + offset; total += n.textContent.length; }
+    return total;
+  }
+  const start = offsetOf(range.startContainer, range.startOffset);
+  const end = offsetOf(range.endContainer, range.endOffset);
+  if (start === end) return null;
+  return { start: Math.min(start,end), end: Math.max(start,end) };
+}
+function updateCopyCmdState() {
+  const sel = getSelectionOffsets(noteBodyInput);
+  copyCmdBtn.classList.remove("on", "mixed");
+  if (!sel) return;
+  const fullyIn = editingCopyRanges.some(r => sel.start >= r.start && sel.end <= r.end);
+  const anyOverlap = editingCopyRanges.some(r => sel.start < r.end && sel.end > r.start);
+  if (fullyIn) copyCmdBtn.classList.add("on");
+  else if (anyOverlap) copyCmdBtn.classList.add("mixed");
+}
+noteBodyInput.addEventListener("mouseup", () => setTimeout(updateCopyCmdState, 0));
+noteBodyInput.addEventListener("keyup", () => setTimeout(updateCopyCmdState, 0));
+noteBodyInput.addEventListener("touchend", () => setTimeout(updateCopyCmdState, 0));
+
+function spanRanges() {
+  const out = [];
+  let total = 0;
+  const w = document.createTreeWalker(noteBodyInput, NodeFilter.SHOW_TEXT, null);
+  let n;
+  while ((n = w.nextNode())) {
+    const sp = n.parentElement && n.parentElement.closest(".copy-tag");
+    const len = n.textContent.length;
+    if (sp && noteBodyInput.contains(sp)) {
+      const last = out[out.length - 1];
+      if (last && last.el === sp) last.end = total + len;
+      else out.push({ el: sp, start: total, end: total + len });
+    }
+    total += len;
+  }
+  return out.filter(r => r.end > r.start).map(({ start, end }) => ({ start, end }));
+}
+function refreshCopySpans() {
+  noteBodyInput.querySelectorAll(".copy-tag").forEach(sp => { sp.dataset.orig = sp.textContent; });
+}
+function normalizeCopySpans() {
+  const sel = window.getSelection();
+  noteBodyInput.querySelectorAll(".copy-tag").forEach(span => {
+    const orig = span.dataset.orig;
+    const cur = span.textContent;
+    if (orig === undefined || cur === orig) return;
+    let moved = null;
+    if (cur.length > orig.length && cur.startsWith(orig)) {
+      moved = document.createTextNode(cur.slice(orig.length));
+      span.textContent = orig;
+      span.after(moved);
+    } else if (cur.length > orig.length && cur.endsWith(orig)) {
+      moved = document.createTextNode(cur.slice(0, cur.length - orig.length));
+      span.textContent = orig;
+      span.before(moved);
+    }
+    if (moved) {
+      const r = document.createRange();
+      r.setStart(moved, moved.length); r.collapse(true);
+      sel.removeAllRanges(); sel.addRange(r);
+    } else {
+      span.dataset.orig = cur;
+    }
+  });
+}
+noteBodyInput.addEventListener("input", (e) => {
+  if (e.isComposing) return;
+  normalizeCopySpans();
+  editingCopyRanges = spanRanges();
+});
+noteBodyInput.addEventListener("compositionend", () => setTimeout(() => { normalizeCopySpans(); editingCopyRanges = spanRanges(); }, 0));
+
+copyCmdBtn.addEventListener("click", () => {
+  const sel = getSelectionOffsets(noteBodyInput);
+  if (!sel) { showToast("Pehle text select karein"); return; }
+  editingCopyRanges = spanRanges();
+  const exactIdx = editingCopyRanges.findIndex(r => r.start === sel.start && r.end === sel.end);
+  if (exactIdx >= 0) editingCopyRanges.splice(exactIdx, 1);
+  else {
+    const insideIdx = editingCopyRanges.findIndex(r => sel.start >= r.start && sel.end <= r.end);
+    if (insideIdx >= 0) editingCopyRanges.splice(insideIdx, 1);
+    else {
+      editingCopyRanges = editingCopyRanges.filter(r => !(r.start < sel.end && r.end > r.start));
+      editingCopyRanges.push({ start: sel.start, end: sel.end });
+    }
+  }
+  const plain = noteBodyInput.innerText.replace(/\u00A0/g, " ");
+  renderBodyInto(noteBodyInput, plain, editingCopyRanges);
+  refreshCopySpans();
+  window.getSelection().removeAllRanges();
+  updateCopyCmdState();
+});
+
+/* ============================================================
+   MINI EDITOR
+   ============================================================ */
+function renderMiniEditor() {
+  miniEditorList.innerHTML = "";
+  editorMinis.forEach((m, i) => {
+    const box = document.createElement("div");
+    box.className = "mini-edit-box";
+    box.innerHTML = `
+      <div class="mini-edit-head-row">
+        <input type="text" placeholder="Mini heading…" value="${escapeHtml(m.head)}" data-h="${i}">
+        <button class="mini-del-btn" data-del="${i}">×</button>
+      </div>
+      <textarea placeholder="Mini body…" data-b="${i}">${escapeHtml(m.body)}</textarea>
+    `;
+    miniEditorList.appendChild(box);
+    box.querySelector("[data-h]").addEventListener("input", (e) => { editorMinis[i].head = e.target.value; });
+    box.querySelector("[data-b]").addEventListener("input", (e) => { editorMinis[i].body = e.target.value; });
+    box.querySelector("[data-del]").addEventListener("click", () => { editorMinis.splice(i, 1); renderMiniEditor(); });
+  });
+}
+document.getElementById("addMiniBtn").addEventListener("click", () => {
+  editorMinis.push({ id: "m_" + Date.now() + "_" + Math.random().toString(36).slice(2,6), head: "", body: "" });
+  renderMiniEditor();
+});
+
+/* ============================================================
+   RENDER NOTES
+   ============================================================ */
+function render() {
+  let filtered = notes;
+  if (activeFilterTag) filtered = notes.filter(n => Array.isArray(n.tags) && n.tags.includes(activeFilterTag));
+  filtered = [...filtered];
+
+  if (filtered.length === 0) {
+    notesList.innerHTML = `<div class="note-item" style="text-align:center;color:#64748b;font-size:14px;padding:30px 14px;">${activeFilterTag ? 'Is tag ke koi notes nahi.' : 'Koi note nahi. Neeche ⚙️ button se "New Note" banayein.'}</div>`;
+    return;
+  }
+
+  notesList.innerHTML = "";
+  filtered.forEach((n) => {
+    const isExpanded = expandedNotes.has(n.id);
+    const plain = n.body || "";
+    const ranges = n.copyRanges || [];
+    const history = n.editHistory || [n.createdAt];
+    const latest = history[history.length - 1];
+
+    const card = document.createElement("div");
+    card.className = "note-item" + (isExpanded ? " expanded" : "");
+    card.dataset.id = n.id;
+    card.innerHTML = `
+      <div class="note-header-row">
+        <span class="grip" data-grip title="Hold and drag"><svg width="12" height="18" viewBox="0 0 12 18" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg></span>
+        <div class="note-header">${escapeHtml(n.header)}</div>
+      </div>
+      <div class="note-body-wrap"><div class="note-body-inner">
+        <div class="note-body-scroll">
+          <div class="note-body-lines body-line-text" data-body="${n.id}"></div>
+        </div>
+        ${(n.minis && n.minis.length) ? `<div class="mini-list">
+          ${n.minis.map(m => `
+            <div class="mini-item" data-mid="${m.id}">
+              <div class="mini-head-row">
+                <span class="mini-arrow">▶</span>
+                <span class="mini-head">${escapeHtml(m.head)}</span>
+                <button class="mini-copy-btn" data-copy="${m.id}">📋</button>
+              </div>
+              <div class="mini-body-wrap"><div class="mini-body-inner">
+                <div class="mini-body">${linkify(m.body)}</div>
+              </div></div>
+            </div>
+          `).join("")}
+        </div>` : ""}
+        <div class="note-meta-row" style="${(settings.showDates || (n.tags || []).length || n.showEditIcon || n.showBinIcon) ? '' : 'display:none'}">
+          <div class="note-dates ${settings.showDates ? '' : 'hidden-dates'}">
+            <div class="dates-header"><span class="arrow">▶</span><span class="dates-text">${formatDate(latest)} (${relativeTime(latest)})</span></div>
+            <div class="dates-list">${history.map((ts,i,arr) => `<div class="dates-list-item ${i===arr.length-1?'latest':''}">${formatDate(ts)} (${relativeTime(ts)})</div>`).join("")}</div>
+          </div>
+          <div class="note-tags-display">${(n.tags || []).map(t => `<span class="note-tag-mini">${escapeHtml(t)}</span>`).join("")}</div>
+          ${n.showEditIcon ? `<button class="note-icon-btn" data-edit="${n.id}" title="Edit">✏️</button>` : ''}
+          ${n.showBinIcon ? `<button class="note-icon-btn bin" data-bin="${n.id}" title="Move to Bin">🗑️</button>` : ''}
+        </div>
+      </div></div>
+    `;
+    notesList.appendChild(card);
+
+    const bodyEl = card.querySelector("[data-body]");
+    renderBodyInto(bodyEl, plain, ranges);
+
+    bodyEl.addEventListener("click", (e) => {
+      const span = e.target.closest(".copy-tag");
+      if (!span) return;
+      e.preventDefault(); e.stopPropagation();
+      span.classList.add("flash");
+      setTimeout(() => span.classList.remove("flash"), 400);
+      copyText(span.textContent);
+    });
+
+    card.querySelectorAll(".mini-item").forEach(mi => {
+      const mid = mi.dataset.mid;
+      const mini = (n.minis || []).find(x => x.id === mid);
+      if (expandedMinis.has(mid)) mi.classList.add("expanded");
+      mi.querySelector(".mini-head-row").addEventListener("click", (e) => {
+        if (e.target.closest(".mini-copy-btn")) return;
+        if (expandedMinis.has(mid)) expandedMinis.delete(mid); else expandedMinis.add(mid);
+        mi.classList.toggle("expanded");
+        saveExpandState();
+      });
+      mi.querySelector("[data-copy]").addEventListener("click", (e) => {
+        e.stopPropagation(); copyText(mini.body);
+      });
+    });
+
+    const headerRow = card.querySelector(".note-header-row");
+    headerRow.addEventListener("click", () => {
+      if (expandedNotes.has(n.id)) {
+        expandedNotes.delete(n.id);
+        card.classList.remove("expanded");
+        const de = card.querySelector(".note-dates");
+        if (de) de.classList.remove("expanded");
+      } else {
+        expandedNotes.add(n.id);
+        card.classList.add("expanded");
+      }
+      saveExpandState(); updateScrollState(); setTimeout(updateScrollState, 320);
+    });
+
+    const datesEl = card.querySelector(".note-dates");
+    datesEl.addEventListener("click", (e) => { e.stopPropagation(); datesEl.classList.toggle("expanded"); });
+
+    const editBtn = card.querySelector("[data-edit]");
+    if (editBtn) editBtn.addEventListener("click", (e) => { e.stopPropagation(); editingNoteId = n.id; openEditModal(); });
+    const binBtn = card.querySelector("[data-bin]");
+    if (binBtn) binBtn.addEventListener("click", (e) => { e.stopPropagation(); moveNoteToBin(n.id); });
+
+    const gripEl = card.querySelector("[data-grip]");
+    gripEl.addEventListener("click", (e) => e.stopPropagation());
+    gripEl.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); });
+    gripEl.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    gripEl.addEventListener("pointerdown", (e) => startGripPress(e, card, gripEl));
+
+    card.addEventListener("touchstart", () => {
+      longPressTimer = setTimeout(() => {
+        editingNoteId = n.id;
+        syncLpSwitches();
+        openModal("longPressModal");
+      }, 600);
+    }, { passive: true });
+    card.addEventListener("touchend", () => clearTimeout(longPressTimer));
+    card.addEventListener("touchmove", () => clearTimeout(longPressTimer));
+    card.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      editingNoteId = n.id;
+      syncLpSwitches();
+      openModal("longPressModal");
+    });
+  });
+}
+
+/* ============================================================
+   DRAG TO REORDER
+   ============================================================ */
+function startGripPress(e, card, gripEl) {
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  const sx = e.clientX, sy = e.clientY;
+  let active = false, grabOff = 0, lastY = sy, timer = null, scrollTimer = null;
+
+  function pos(y) {
+    const top = notesList.getBoundingClientRect().top + card.offsetTop;
+    card.style.transform = "translateY(" + (y - grabOff - top) + "px)";
+  }
+  function mid(el) { const r = el.getBoundingClientRect(); return r.top + r.height / 2; }
+  function reorderCheck() {
+    const c = mid(card);
+    const prev = card.previousElementSibling, next = card.nextElementSibling;
+    if (prev && prev.dataset.id && c < mid(prev)) { notesList.insertBefore(card, prev); pos(lastY); }
+    else if (next && next.dataset.id && c > mid(next)) { notesList.insertBefore(next, card); pos(lastY); }
+  }
+  function autoScroll() {
+    const h = window.innerHeight; let d = 0;
+    if (lastY < 70) d = -Math.ceil((70 - lastY) / 6);
+    else if (lastY > h - 70) d = Math.ceil((lastY - (h - 70)) / 6);
+    if (d) { window.scrollBy(0, d); pos(lastY); reorderCheck(); }
+  }
+  function lift() {
+    active = true;
+    clearTimeout(longPressTimer);
+    try { gripEl.setPointerCapture(e.pointerId); } catch (x) {}
+    const before = card.getBoundingClientRect();
+    notesList.classList.add("dragging-list");
+    notesList.querySelectorAll(".note-item.expanded").forEach(c => c.classList.remove("expanded"));
+    card.classList.add("dragging");
+    void notesList.offsetHeight;
+    grabOff = Math.min(Math.max(sy - before.top, 0), card.offsetHeight);
+    pos(lastY);
+    if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} }
+    scrollTimer = setInterval(autoScroll, 16);
+  }
+  function move(ev) {
+    if (!active) {
+      if (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) { clearTimeout(timer); detach(); }
+      return;
+    }
+    ev.preventDefault();
+    lastY = ev.clientY;
+    pos(lastY);
+    reorderCheck();
+  }
+  function detach() {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+  }
+  async function end() {
+    clearTimeout(timer); clearInterval(scrollTimer); detach();
+    if (!active) return;
+    card.style.transform = "";
+    card.classList.remove("dragging");
+    notesList.querySelectorAll(".note-item").forEach(c => c.classList.toggle("expanded", expandedNotes.has(c.dataset.id)));
+    requestAnimationFrame(() => requestAnimationFrame(() => notesList.classList.remove("dragging-list")));
+    updateScrollState();
+    const visible = Array.from(notesList.querySelectorAll(".note-item[data-id]")).map(c => c.dataset.id);
+    const visSet = new Set(visible);
+    const slots = [];
+    notes.forEach((n, i) => { if (visSet.has(n.id)) slots.push(i); });
+    const byId = new Map(notes.map(n => [n.id, n]));
+    const next = notes.slice();
+    slots.forEach((slotIdx, k) => { if (byId.get(visible[k])) next[slotIdx] = byId.get(visible[k]); });
+    notes = next;
+    await saveNoteOrder();
+  }
+  document.addEventListener("pointermove", move, { passive: false });
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  timer = setTimeout(lift, 300);
+}
+async function saveNoteOrder() {
+  const ids = notes.map(n => n.id);
+  await idbPut(IDB_SETTINGS_STORE, { key: "noteOrder", value: ids });
+  if (navigator.onLine && auth.currentUser) {
+    try { await setDoc(globalDocRef, { noteOrder: ids, updatedAt: Date.now() }, { merge: true }); } catch (e) {}
+  }
+}
+
+/* ============================================================
+   COPY
+   ============================================================ */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    try { document.execCommand("copy"); } catch(x) {}
+    document.body.removeChild(ta);
+  }
+}
+
+/* ============================================================
+   DATE FORMAT
+   ============================================================ */
+function formatDate(ts) {
+  const d = new Date(ts);
+  const m = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return `(${String(d.getDate()).padStart(2,'0')}-${m[d.getMonth()]}-${String(d.getFullYear()).slice(-2)})`;
+}
+function relativeTime(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), rs = s % 60;
+  if (m < 60) return `${m}m ${rs}s`;
+  const h = Math.floor(m / 60), rm = m % 60;
+  if (h < 24) return `${h}h ${rm}m`;
+  const d = Math.floor(h / 24), rh = h % 24;
+  if (d < 30) return `${d}d ${rh}h`;
+  const mo = Math.floor(d / 30), rd = d % 30;
+  if (mo < 12) return `${mo}mo ${rd}d`;
+  const y = Math.floor(mo / 12), rmo = mo % 12, rdd = d % 30;
+  return `${y}y ${rmo}mo ${rdd}d`;
+}
+
+/* ============================================================
+   MODAL STACK
+   ============================================================ */
+const modalStack = [];
+function openModal(id) {
+  document.getElementById(id).classList.add("active");
+  modalStack.push(id);
+  history.pushState({ modal: id }, "");
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove("active");
+  const idx = modalStack.lastIndexOf(id);
+  if (idx >= 0) modalStack.splice(idx, 1);
+}
+document.querySelectorAll(".modal-overlay").forEach(ov => {
+  ov.addEventListener("click", (e) => { if (e.target === ov) closeModal(ov.id); });
+});
+document.querySelectorAll("[data-close]").forEach(btn => {
+  btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close")));
+});
+
+window.addEventListener("popstate", () => {
+  if (modalStack.length > 0) {
+    const top = modalStack.pop();
+    document.getElementById(top).classList.remove("active");
+    history.pushState({ modal: top }, "");
+    return;
+  }
+  const chip = document.getElementById("backChip");
+  chip.classList.add("show");
+  history.pushState({ home: true }, "");
+  setTimeout(() => chip.classList.remove("show"), 2000);
+});
+
+/* ============================================================
+   BUTTONS
+   ============================================================ */
+floatingBtn.addEventListener("click", () => { renderTagsInSetting(); openModal("settingModal"); });
+statusChip.addEventListener("click", () => { renderTagsInSetting(); openModal("settingModal"); });
+filterBtn.addEventListener("click", clearTagFilter);
+undoChip.addEventListener("click", undoDelete);
+
+document.getElementById("datesSwitch").addEventListener("click", toggleDatesSetting);
+document.getElementById("floatingSwitch").addEventListener("click", toggleFloatingSetting);
+document.getElementById("darkSwitch").addEventListener("click", toggleDarkSetting);
+document.getElementById("manageTagsBtn").addEventListener("click", openManageTags);
+document.getElementById("manageTagsFromNoteBtn").addEventListener("click", openManageTags);
+document.getElementById("newNoteBtn").addEventListener("click", openNewNoteModal);
+document.getElementById("addNewTagBtn").addEventListener("click", addNewTag);
+document.getElementById("addTagFromNoteBtn").addEventListener("click", addTagFromNoteModal);
+document.getElementById("saveNoteBtn").addEventListener("click", saveNote);
+document.getElementById("modalCopyBtn").addEventListener("click", () => copyText(noteBodyInput.innerText || ""));
+document.getElementById("binBtn").addEventListener("click", () => { closeModal("settingModal"); renderBin(); openModal("binModal"); });
+document.getElementById("exportJsonBtn").addEventListener("click", () => { exportJSON(); closeModal("settingModal"); });
+
+newTagInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addNewTag(); });
+document.getElementById("noteNewTagInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addTagFromNoteModal(); });
+
+function syncLpSwitches() {
+  const n = notes.find(x => x.id === editingNoteId);
+  document.getElementById("lpEditSw").classList.toggle("on", !!(n && n.showEditIcon));
+  document.getElementById("lpBinSw").classList.toggle("on", !!(n && n.showBinIcon));
+}
+async function toggleNoteIcon(key) {
+  const n = notes.find(x => x.id === editingNoteId);
+  if (!n) return;
+  n[key] = !n[key];
+  n.updatedAt = Date.now();
+  n.synced = false;
+  await idbPut(IDB_STORE, n);
+  syncLpSwitches(); render(); updateScrollState();
+  trySyncPending();
+}
+document.getElementById("lpEditSwBox").addEventListener("click", () => toggleNoteIcon("showEditIcon"));
+document.getElementById("lpBinSwBox").addEventListener("click", () => toggleNoteIcon("showBinIcon"));
+document.getElementById("lpEditBtn").addEventListener("click", () => {
+  if (!editingNoteId) return;
+  openEditModal();
+});
+document.getElementById("lpBinBtn").addEventListener("click", () => {
+  if (!editingNoteId) return;
+  const id = editingNoteId;
+  closeModal("longPressModal");
+  moveNoteToBin(id);
+});
+
+function setupStepperHold(btnId, delta, fn) {
+  const btn = document.getElementById(btnId);
+  let t1, t2;
+  const start = () => { fn(delta); t1 = setTimeout(() => { t2 = setInterval(() => fn(delta), 100); }, 400); };
+  const stop = () => { clearTimeout(t1); clearInterval(t2); t1 = t2 = null; };
+  btn.addEventListener("mousedown", start);
+  btn.addEventListener("mouseup", stop);
+  btn.addEventListener("mouseleave", stop);
+  btn.addEventListener("touchstart", (e) => { e.preventDefault(); start(); }, { passive: false });
+  btn.addEventListener("touchend", stop);
+  btn.addEventListener("touchcancel", stop);
+}
+setupStepperHold("headerMinus", -1, changeHeaderHeight);
+setupStepperHold("headerPlus", 1, changeHeaderHeight);
+setupStepperHold("linesMinus", -1, changeMaxLines);
+setupStepperHold("linesPlus", 1, changeMaxLines);
+
+/* ============================================================
+   DOUBLE TAP BLANK AREA → SETTINGS
+   ============================================================ */
+let lastTapTime = 0, lastTapTarget = null;
+document.addEventListener("click", (e) => {
+  if (e.target.closest(".note-item, .modal-overlay, .floating-btn, .chip-outline-soft, .filter-btn, .bottom-area, .code-date, .undo-chip, .back-chip")) return;
+  const now = Date.now();
+  if (now - lastTapTime < 400 && lastTapTarget === e.target) { lastTapTime = 0; lastTapTarget = null; renderTagsInSetting(); openModal("settingModal"); }
+  else { lastTapTime = now; lastTapTarget = e.target; }
+});
+
+/* ============================================================
+   OPEN NEW / EDIT
+   ============================================================ */
+function openNewNoteModal() {
+  editingNoteId = null;
+  selectedNoteTags = new Set();
+  editingCopyRanges = [];
+  editorMinis = [];
+  noteModalTitle.textContent = "New Note";
+  noteHeaderInput.value = "";
+  noteBodyInput.innerHTML = "";
+  document.getElementById("noteNewTagInput").value = "";
+  copyCmdBtn.classList.remove("on", "mixed");
+  renderNoteTagsSelect();
+  renderMiniEditor();
+  closeModal("settingModal"); openModal("noteModal");
+}
+function openEditModal() {
+  const n = notes.find(x => x.id === editingNoteId);
+  if (!n) return;
+  noteModalTitle.textContent = "Edit Note";
+  noteHeaderInput.value = n.header || "";
+  editingCopyRanges = JSON.parse(JSON.stringify(n.copyRanges || []));
+  renderBodyInto(noteBodyInput, n.body || "", editingCopyRanges);
+  refreshCopySpans();
+  selectedNoteTags = new Set(n.tags || []);
+  editorMinis = JSON.parse(JSON.stringify(n.minis || []));
+  document.getElementById("noteNewTagInput").value = "";
+  copyCmdBtn.classList.remove("on", "mixed");
+  renderNoteTagsSelect();
+  renderMiniEditor();
+  closeModal("longPressModal"); openModal("noteModal");
+}
+
+/* ============================================================
+   SAVE NOTE
+   ============================================================ */
+async function saveNote() {
+  try {
+    const header = noteHeaderInput.value.trim();
+    editingCopyRanges = spanRanges();
+    const body = (noteBodyInput.innerText || "").replace(/\u00A0/g, " ").trim();
+    const minis = editorMinis.filter(m => (m.head || "").trim() || (m.body || "").trim());
+    if (!header && !body && minis.length === 0) return;
+    const now = Date.now();
+    let note;
+    if (editingNoteId) {
+      note = notes.find(x => x.id === editingNoteId);
+      if (!note) { editingNoteId = null; return; }
+      note.header = header;
+      note.body = body;
+      note.copyRanges = editingCopyRanges.filter(r => r.end <= body.length);
+      note.tags = Array.from(selectedNoteTags);
+      note.minis = minis;
+      note.updatedAt = now;
+      note.editHistory = note.editHistory || [note.createdAt];
+      note.editHistory.push(now);
+      note.synced = false;
+    } else {
+      note = {
+        id: "note_" + now + "_" + Math.random().toString(36).slice(2, 8),
+        header, body,
+        copyRanges: editingCopyRanges.filter(r => r.end <= body.length),
+        tags: Array.from(selectedNoteTags),
+        minis,
+        createdAt: now, updatedAt: now,
+        editHistory: [now], synced: false
+      };
+      notes.unshift(note);
+    }
+    await idbPut(IDB_STORE, note);
+    closeModal("noteModal");
+    editingNoteId = null;
+    await loadAll(); updateScrollState();
+    if (navigator.onLine && auth.currentUser) {
+      try { await pushNoteToFirestore(note); note.synced = true; await idbPut(IDB_STORE, note); } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+async function pushNoteToFirestore(note) {
+  const snap = await getDoc(globalDocRef);
+  let cloudNotes = [];
+  if (snap.exists() && Array.isArray(snap.data().notes)) cloudNotes = snap.data().notes;
+  const idx = cloudNotes.findIndex(n => n.id === note.id);
+  if (idx >= 0) cloudNotes[idx] = note; else cloudNotes.push(note);
+  await setDoc(globalDocRef, {
+    notes: cloudNotes, tags, bin: binNotes,
+    noteOrder: notes.map(n => n.id),
+    expandedNotes: Array.from(expandedNotes),
+    expandedMinis: Array.from(expandedMinis),
+    settings: { showDates: settings.showDates, showFloating: settings.showFloating, headerHeight: settings.headerHeight, maxLines: settings.maxLines, darkTheme: settings.darkTheme },
+    updatedAt: Date.now()
+  }, { merge: true });
+}
+
+async function trySyncPending() {
+  if (!navigator.onLine || !auth.currentUser || syncing) return;
+  setSyncing(true);
+  try {
+    const all = await idbGetAll(IDB_STORE);
+    const pending = all.filter(n => !n.synced);
+    for (const n of pending) { await pushNoteToFirestore(n); n.synced = true; await idbPut(IDB_STORE, n); }
+    if (pending.length > 0) await loadAll();
+  } catch (e) {}
+  finally { setSyncing(false); updateNetworkStatus(); }
+}
+
+/* ============================================================
+   UTILS
+   ============================================================ */
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function showToast(text) {
+  const t = document.getElementById("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1500);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async () => {
+  history.pushState({ app: true }, "");
+  await detectBuildDate();
+  updateNetworkStatus();
+  codeDate.textContent = `${formatDate(codeBuildTs)} (${relativeTime(codeBuildTs)})`;
+  await loadAll();
+  updateScrollState();
+})();
+</script>
+</body>
+</html>
