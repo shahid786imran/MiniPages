@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prompt Link Generator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',sans-serif;background:linear-gradient(160deg,#1e1b4b,#312e81 45%,#4c1d95);min-height:100vh;padding:14px 12px 50px;color:#fff;overflow-x:hidden}
+body::before,body::after{content:'';position:fixed;border-radius:50%;filter:blur(90px);opacity:.35;z-index:0;pointer-events:none}
+body::before{width:260px;height:260px;background:#7c3aed;top:-90px;left:-90px}
+body::after{width:300px;height:300px;background:#db2777;bottom:-110px;right:-110px}
+.wrap{position:relative;z-index:1;max-width:620px;margin:0 auto}
+header{text-align:center;margin-bottom:14px;padding:12px 14px;border-radius:4px;background:rgba(255,255,255,.07);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+h1{font-size:1.15rem;font-weight:800;background:linear-gradient(90deg,#a78bfa,#f472b6,#60a5fa);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+header p{margin-top:3px;font-size:.72rem;color:rgba(255,255,255,.7)}
+.card{border-radius:4px;padding:16px 14px;background:rgba(255,255,255,.06);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.13);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+label{display:block;font-size:.82rem;font-weight:700;color:#c4b5fd;margin-bottom:7px}
+textarea{width:100%;padding:13px;border-radius:4px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:.92rem;font-family:inherit;outline:none;transition:.2s;min-height:100px;resize:vertical}
+::placeholder{color:rgba(255,255,255,.4)}
+textarea:focus{border-color:#a78bfa;box-shadow:0 0 0 3px rgba(167,139,250,.25)}
+.field{margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{flex:1;min-width:120px;padding:12px;border-radius:4px;border:none;font-size:.88rem;font-weight:700;font-family:inherit;cursor:pointer;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .15s}
+button:active{transform:scale(.96)}
+.b1{background:linear-gradient(135deg,#7c3aed,#db2777)}
+.b2{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.res{display:none;margin-top:14px}
+.res.show{display:block;animation:f .4s}
+@keyframes f{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.rt{font-size:.8rem;font-weight:700;color:#c4b5fd;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px}
+.plist .pitem{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:7px 6px;border-radius:4px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);margin-bottom:7px;align-items:center}
+.plist .pitem:last-child{margin-bottom:0}
+.pname{font-weight:700;font-size:.85rem;color:#e9d5ff;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.pbtn{padding:8px 2px;border-radius:4px;border:none;font-weight:700;cursor:pointer;font-size:.72rem;text-decoration:none;text-align:center;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap;box-sizing:border-box;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pbtn:active{transform:scale(.96)}
+.bcopy{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+.bopen{background:linear-gradient(135deg,#10b981,#059669)}
+.bshow{background:linear-gradient(135deg,#7c3aed,#db2777)}
+.modal{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.6);backdrop-filter:blur(4px)}
+.modal.show{display:flex}
+.mbox{width:100%;max-width:420px;border-radius:4px;background:linear-gradient(160deg,#2e1065,#4c1d95);border:1px solid rgba(167,139,250,.4);box-shadow:0 20px 60px rgba(0,0,0,.5);overflow:hidden;animation:f .3s}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:rgba(0,0,0,.3);border-bottom:1px solid rgba(255,255,255,.1)}
+.mtitle{font-size:.85rem;font-weight:700;color:#c4b5fd;text-transform:uppercase;letter-spacing:.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.micons{display:flex;gap:8px;flex:0 0 auto}
+.mico{width:38px;height:38px;border-radius:4px;border:none;cursor:pointer;font-size:1rem;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.3);text-decoration:none;padding:0;flex:0 0 38px}
+.mico:active{transform:scale(.94)}
+.mcopy{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
+.mopen{background:linear-gradient(135deg,#10b981,#059669)}
+.mclose{background:linear-gradient(135deg,#db2777,#be185d)}
+.mbody{padding:14px;font-size:.82rem;color:#a5f3fc;word-break:break-all;font-family:monospace;line-height:1.5;max-height:200px;overflow-y:auto}
+.tt{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);background:rgba(30,27,75,.95);color:#fff;padding:12px 22px;border-radius:4px;font-size:.85rem;font-weight:600;border:1px solid rgba(167,139,250,.5);opacity:0;transition:.35s;z-index:999;pointer-events:none}
+.tt.show{transform:translateX(-50%) translateY(0);opacity:1}
+footer{text-align:center;margin-top:18px;font-size:.72rem;color:rgba(255,255,255,.5)}
+@media(max-width:420px){.pname{font-size:.78rem}.pbtn{font-size:.66rem}}
+@media(max-width:360px){h1{font-size:1.05rem}button{font-size:.82rem;padding:11px}.pname{font-size:.7rem}.pbtn{font-size:.6rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>✨ Prompt Link Generator</h1>
+<p>Apna prompt likhein — sab platforms ke links turant ban jayenge</p>
+</header>
+<div class="card">
+<div class="field">
+<label for="p">📝 Your Prompt</label>
+<textarea id="p" placeholder="Yahan apna prompt likhein..."></textarea>
+</div>
+<div class="row">
+<button class="b1" onclick="gen()">🔗 Generate</button>
+<button class="b2" onclick="clr()">🗑️ Clear</button>
+</div>
+<div class="res" id="r">
+<div class="rt">🚀 Open in Platform</div>
+<div class="plist" id="plist"></div>
+</div>
+</div>
+<footer>Made with 💜</footer>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <div class="mhead">
+      <span class="mtitle" id="mtitle">Link</span>
+      <div class="micons">
+        <button class="mico mcopy" id="mcopy" title="Copy">📋</button>
+        <a class="mico mopen" id="mopen" href="#" target="_blank" rel="noopener" title="Open">🚀</a>
+        <button class="mico mclose" id="mclose" title="Close">✕</button>
+      </div>
+    </div>
+    <div class="mbody" id="mbody"></div>
+  </div>
+</div>
+
+<div class="tt" id="tt"></div>
+<script>
+const $=id=>document.getElementById(id);
+const toast=m=>{const t=$('tt');t.textContent=m;t.classList.add('show');clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove('show'),2200)};
+
+const platforms=[
+  {name:'💬 ChatGPT',make:p=>'https://chatgpt.com/?q='+encodeURIComponent(p)},
+  {name:'🤖 Claude',make:p=>'https://claude.ai/new?q='+encodeURIComponent(p)},
+  {name:'🦘 Grok',make:p=>'https://grok.com/?q='+encodeURIComponent(p)},
+  {name:'🦆 DuckDuckGo AI',make:p=>'https://duckduckgo.com/?q='+encodeURIComponent(p)+'&ia=chat'},
+  {name:'⚡ chat.z.ai',make:p=>'https://chat.z.ai/?q='+encodeURIComponent(p)},
+  {name:'🧪 Google AI Studio',make:p=>'https://aistudio.google.com/app/prompts/new_chat?q='+encodeURIComponent(p)}
+];
+
+let currentLink='';
+function gen(){
+  const p=$('p').value.trim();
+  if(!p){toast('⚠️ Pehle prompt likhein');$('p').focus();return}
+  buildList(p);
+  $('r').classList.add('show');
+  $('r').scrollIntoView({behavior:'smooth',block:'nearest'});
+  toast('✅ Links ban gaye!');
+}
+
+function buildList(p){
+  const box=$('plist');
+  box.innerHTML='';
+  platforms.forEach(pl=>{
+    const link=pl.make(p);
+    const item=document.createElement('div');
+    item.className='pitem';
+
+    const nm=document.createElement('span');
+    nm.className='pname';
+    nm.textContent=pl.name;
+
+    const copyBtn=document.createElement('button');
+    copyBtn.className='pbtn bcopy';
+    copyBtn.textContent='📋 Copy';
+    copyBtn.onclick=()=>navigator.clipboard.writeText(link).then(()=>toast('📋 Link copy')).catch(()=>toast('❌ Fail'));
+
+    const openBtn=document.createElement('a');
+    openBtn.className='pbtn bopen';
+    openBtn.textContent='🚀 Open';
+    openBtn.href=link;
+    openBtn.target='_blank';
+    openBtn.rel='noopener';
+
+    const showBtn=document.createElement('button');
+    showBtn.className='pbtn bshow';
+    showBtn.textContent='🔗 Show';
+    showBtn.onclick=()=>openModal(pl.name,link);
+
+    item.appendChild(nm);
+    item.appendChild(copyBtn);
+    item.appendChild(openBtn);
+    item.appendChild(showBtn);
+    box.appendChild(item);
+  });
+}
+
+function openModal(name,link){
+  currentLink=link;
+  $('mtitle').textContent=name;
+  $('mbody').textContent=link;
+  $('mopen').href=link;
+  $('modal').classList.add('show');
+}
+$('mcopy').onclick=()=>{if(currentLink)navigator.clipboard.writeText(currentLink).then(()=>toast('📋 Link copy')).catch(()=>toast('❌ Fail'))};
+$('mclose').onclick=()=>$('modal').classList.remove('show');
+$('modal').addEventListener('click',e=>{if(e.target===$('modal'))$('modal').classList.remove('show')});
+
+function clr(){$('p').value='';$('r').classList.remove('show');toast('🗑️ Cleared')}
+$('p').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();gen()}});
+</script>
+</body>
+</html>
